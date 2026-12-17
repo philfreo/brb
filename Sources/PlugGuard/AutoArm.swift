@@ -1,7 +1,7 @@
 import AppKit
 
 /// Arms PlugGuard when the screen locks on a chosen Wi-Fi network, and
-/// reminds or asks about networks as they're joined.
+/// reminds the owner when they join one.
 @MainActor
 final class AutoArm {
     static let shared = AutoArm()
@@ -10,13 +10,16 @@ final class AutoArm {
     private let wifi = WiFiWatcher.shared
     private let notifier = Notifier.shared
     private var lockObserver: NSObjectProtocol?
+    /// The owner asked to add the current network before Location was allowed;
+    /// add it once the name can be read.
+    private var addCurrentWhenAllowed = false
 
     /// Call at launch. Starts watching only if Location was already allowed,
     /// so no permission prompt appears at launch.
     func start() {
         notifier.setUp()
-        notifier.onAction = { [weak self] action, ssid in self?.handle(action: action, ssid: ssid) }
         wifi.onChange = { [weak self] ssid in self?.networkChanged(to: ssid) }
+        wifi.onAuthorizationChange = { [weak self] in self?.authorizationChanged() }
         lockObserver = DistributedNotificationCenter.default().addObserver(
             forName: NSNotification.Name("com.apple.screenIsLocked"), object: nil, queue: .main
         ) { [weak self] _ in
@@ -36,42 +39,42 @@ final class AutoArm {
         }
     }
 
+    /// Saves the current network, asking for permissions first if needed.
+    func addCurrentNetwork() {
+        enable()
+        if wifi.isAuthorized {
+            wifi.refresh()
+            if let ssid = wifi.ssid { setAutoArm(true, for: ssid) }
+        } else {
+            addCurrentWhenAllowed = true
+        }
+    }
+
+    private func authorizationChanged() {
+        guard addCurrentWhenAllowed, wifi.isAuthorized else { return }
+        addCurrentWhenAllowed = false
+        wifi.refresh()
+        if let ssid = wifi.ssid {
+            setAutoArm(true, for: ssid)
+            notifier.post(id: "network", title: "Auto-arm is on for \(ssid)",
+                          body: "Lock your screen to arm PlugGuard.")
+        }
+    }
+
     func isAutoArmNetwork(_ ssid: String) -> Bool { settings.autoArmNetworks.contains(ssid) }
 
     func setAutoArm(_ on: Bool, for ssid: String) {
         var list = settings.autoArmNetworks.filter { $0 != ssid }
-        if on {
-            list.append(ssid)
-            settings.ignoredNetworks = settings.ignoredNetworks.filter { $0 != ssid }
-        }
+        if on { list.append(ssid) }
         settings.autoArmNetworks = list
     }
 
     private func networkChanged(to ssid: String?) {
-        guard let ssid else { return }
-        if isAutoArmNetwork(ssid) {
-            notifier.post(
-                id: "network", title: "Auto-arm is on for \(ssid)",
-                body: "Lock your screen to arm PlugGuard."
-            )
-        } else if settings.askOnNewNetwork && !settings.ignoredNetworks.contains(ssid) {
-            notifier.post(
-                id: "network", title: "Arm PlugGuard on \(ssid)?",
-                body: "Arm automatically whenever you lock your screen on this network.",
-                category: Notifier.newNetworkCategory, ssid: ssid
-            )
-        }
-    }
-
-    private func handle(action: String, ssid: String) {
-        switch action {
-        case Notifier.autoArmHereAction:
-            setAutoArm(true, for: ssid)
-        case Notifier.notHereAction:
-            if !settings.ignoredNetworks.contains(ssid) { settings.ignoredNetworks.append(ssid) }
-        default:
-            break
-        }
+        guard let ssid, isAutoArmNetwork(ssid) else { return }
+        notifier.post(
+            id: "network", title: "Auto-arm is on for \(ssid)",
+            body: "Lock your screen to arm PlugGuard."
+        )
     }
 
     private func screenLocked() {

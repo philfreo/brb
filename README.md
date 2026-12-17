@@ -12,8 +12,8 @@ disarm with Touch ID or your password.
   was asleep.
 - **Lid closed:** stay awake and keep watching the charger (default), sound the alarm, or
   let the Mac sleep.
-- **Wi-Fi auto-arm:** pick networks (your usual café) where locking the screen arms
-  PlugGuard, and get a reminder when you join one.
+- **Wi-Fi auto-arm:** one click in the menu saves the café's network; there, locking the
+  screen arms PlugGuard, and you get a reminder when you join it.
 - **Siren:** synthesized, looping, forced to 100% volume and unmuted every 0.3 s, and
   (optionally) routed to the built-in speakers so headphones or Bluetooth can't swallow it.
 - **Full-screen warning** on every display.
@@ -68,15 +68,14 @@ you pack up (unlocking does it for you).
 
 ### Wi-Fi auto-arm
 
-Under **Auto-arm when I lock my screen**, choose **Turn on Wi-Fi auto-arm…**. macOS only
-shows apps the Wi-Fi network name if they have Location permission, so allow Location
-(PlugGuard never reads or stores your actual location) and notifications. Then:
+Under **Auto-arm when I lock my screen**, click **Auto-arm on “<network>”** to save the
+network you're on (click again to remove it). The first time, it's **Auto-arm on this
+Wi-Fi network…** and asks for Location and notification permission. macOS only shows apps
+the Wi-Fi network name if they have Location permission; PlugGuard never reads or stores
+your actual location. Once permission is granted, the network is saved.
 
-- **Auto-arm on <network>** adds the current network. On a listed network, locking the
-  screen arms PlugGuard, and unlocking disarms it. When you join one you get a reminder:
-  "Lock your screen to arm PlugGuard."
-- When you join a network that isn't listed, a notification asks: **Auto-arm here** or
-  **Not here** (never asked again). Turn that off with **Ask when I join a new network**.
+- On a saved network, locking the screen arms PlugGuard, and unlocking disarms it.
+- When you join a saved network you get a reminder: "Lock your screen to arm PlugGuard."
 - **Saved networks** lists them, with Remove.
 
 If arming fails on lock (say the charger isn't plugged in), you get a notification

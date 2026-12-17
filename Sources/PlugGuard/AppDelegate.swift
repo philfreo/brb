@@ -211,21 +211,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(header("Auto-arm when I lock my screen"))
         switch wifi.authorization {
         case .notDetermined:
-            menu.addItem(item("Turn on Wi-Fi auto-arm…", #selector(enableAutoArm)))
-            return
+            // Asks for Location + notifications, then saves the network.
+            menu.addItem(item("Auto-arm on this Wi-Fi network…", #selector(addCurrentNetwork)))
         case .denied, .restricted:
             menu.addItem(disabled("Allow Location for PlugGuard in System Settings to use Wi-Fi auto-arm"))
             menu.addItem(item("Open Location Services Settings…", #selector(openLocationSettings)))
-            return
         default:
-            break
-        }
-        if let ssid = wifi.ssid {
-            menu.addItem(disabled("Current network: \(ssid)"))
-            let on = toggle("Auto-arm on \(ssid)", autoArm.isAutoArmNetwork(ssid), #selector(toggleAutoArmCurrent))
-            menu.addItem(on)
-        } else {
-            menu.addItem(disabled("Current network: none"))
+            wifi.refresh()
+            if let ssid = wifi.ssid {
+                menu.addItem(toggle("Auto-arm on \u{201C}\(ssid)\u{201D}", autoArm.isAutoArmNetwork(ssid), #selector(toggleAutoArmCurrent)))
+            } else {
+                menu.addItem(disabled("Not on Wi-Fi"))
+            }
         }
         if !settings.autoArmNetworks.isEmpty {
             let saved = NSMenuItem(title: "Saved networks", action: nil, keyEquivalent: "")
@@ -238,10 +235,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             saved.submenu = sub
             menu.addItem(saved)
         }
-        menu.addItem(toggle("Ask when I join a new network", settings.askOnNewNetwork, #selector(toggleAskOnNewNetwork)))
     }
 
-    @objc private func enableAutoArm() { AutoArm.shared.enable() }
+    @objc private func addCurrentNetwork() { AutoArm.shared.addCurrentNetwork() }
 
     @objc private func openLocationSettings() {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices") {
@@ -262,10 +258,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         AutoArm.shared.setAutoArm(false, for: network)
     }
 
-    @objc private func toggleAskOnNewNetwork() {
-        settings.askOnNewNetwork.toggle()
-        if settings.askOnNewNetwork { AutoArm.shared.enable() }
-    }
     @objc private func toggleMaxVolume() { settings.maxVolume.toggle() }
     @objc private func toggleSpeakers() { settings.useBuiltInSpeakers.toggle() }
 

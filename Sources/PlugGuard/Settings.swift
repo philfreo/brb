@@ -58,16 +58,6 @@ final class Settings: @unchecked Sendable {
         get { d.stringArray(forKey: "autoArmNetworks") ?? [] }
         set { d.set(newValue, forKey: "autoArmNetworks") }
     }
-    /// Networks the owner said "Not here" to; never asked about again.
-    var ignoredNetworks: [String] {
-        get { d.stringArray(forKey: "ignoredNetworks") ?? [] }
-        set { d.set(newValue, forKey: "ignoredNetworks") }
-    }
-    /// Ask whether to auto-arm when joining a network not yet listed or ignored.
-    var askOnNewNetwork: Bool {
-        get { bool("askOnNewNetwork", true) }
-        set { d.set(newValue, forKey: "askOnNewNetwork") }
-    }
     /// Optional ntfy.sh (or self-hosted ntfy) topic URL for phone alerts.
     var phoneAlertURL: String {
         get { d.string(forKey: "phoneAlertURL") ?? "" }
