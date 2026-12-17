@@ -13,6 +13,7 @@ let package = Package(
                 .linkedFramework("CoreAudio"),
                 .linkedFramework("AVFoundation"),
                 .linkedFramework("LocalAuthentication"),
+                .linkedFramework("LocalAuthenticationEmbeddedUI"),
                 .linkedFramework("ServiceManagement"),
             ]
         )

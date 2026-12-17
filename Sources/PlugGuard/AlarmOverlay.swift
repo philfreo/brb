@@ -1,17 +1,23 @@
 import AppKit
+import LocalAuthenticationEmbeddedUI
 import SwiftUI
 
 /// Full-screen flashing warning on every display while the alarm sounds.
 @MainActor
 final class AlarmOverlay {
     private var windows: [NSWindow] = []
+    private let model = AlarmOverlayModel()
     private static let alarmLevel = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.screenSaverWindow)))
 
     var isVisible: Bool { !windows.isEmpty }
 
-    func show(reason: String, onDisarm: @escaping () -> Void) {
+    /// `onPassword` is the "Use password…" button. The Touch ID area is filled
+    /// in separately with `setTouchIDView`.
+    func show(reason: String, onPassword: @escaping () -> Void) {
         hide()
-        for screen in NSScreen.screens {
+        // The first screen is the one with the menu bar. One LAContext can only
+        // drive one embedded Touch ID view, so it lives on that screen only.
+        for (index, screen) in NSScreen.screens.enumerated() {
             let window = OverlayWindow(
                 contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false
             )
@@ -20,12 +26,20 @@ final class AlarmOverlay {
             window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
             window.isReleasedWhenClosed = false
             window.backgroundColor = .black
-            window.contentView = NSHostingView(rootView: AlarmView(reason: reason, onDisarm: onDisarm))
+            window.contentView = NSHostingView(rootView: AlarmView(
+                reason: reason, isPrimary: index == 0, model: model, onPassword: onPassword
+            ))
             window.orderFrontRegardless()
             windows.append(window)
         }
         NSApp.activate(ignoringOtherApps: true)
         windows.first?.makeKey()
+    }
+
+    /// Shows Touch ID inside the alarm screen (nil hides it, e.g. when the Mac
+    /// has no usable Touch ID and the system dialog is used instead).
+    func setTouchIDView(_ view: NSView?) {
+        model.touchIDView = view
     }
 
     /// Drop below the system's Touch ID / password dialog while it is up.
@@ -51,9 +65,44 @@ private final class OverlayWindow: NSWindow {
     override var canBecomeMain: Bool { true }
 }
 
+@MainActor
+final class AlarmOverlayModel: ObservableObject {
+    @Published var touchIDView: NSView?
+}
+
+/// Hosts whichever embedded Touch ID view is current, centred.
+private struct TouchIDHost: NSViewRepresentable {
+    let view: NSView
+
+    func makeNSView(context: Context) -> NSView {
+        let container = NSView()
+        place(view, in: container)
+        return container
+    }
+
+    func updateNSView(_ container: NSView, context: Context) {
+        guard view.superview !== container else { return }
+        container.subviews.forEach { $0.removeFromSuperview() }
+        place(view, in: container)
+    }
+
+    private func place(_ view: NSView, in container: NSView) {
+        view.translatesAutoresizingMaskIntoConstraints = false
+        container.addSubview(view)
+        NSLayoutConstraint.activate([
+            view.centerXAnchor.constraint(equalTo: container.centerXAnchor),
+            view.centerYAnchor.constraint(equalTo: container.centerYAnchor),
+            view.widthAnchor.constraint(lessThanOrEqualTo: container.widthAnchor),
+            view.heightAnchor.constraint(lessThanOrEqualTo: container.heightAnchor),
+        ])
+    }
+}
+
 private struct AlarmView: View {
     let reason: String
-    let onDisarm: () -> Void
+    let isPrimary: Bool
+    @ObservedObject var model: AlarmOverlayModel
+    let onPassword: () -> Void
     @State private var flash = false
 
     var body: some View {
@@ -72,16 +121,8 @@ private struct AlarmView: View {
                 Text("Plug it back in and return it to its owner.")
                     .font(.system(size: 22))
                     .opacity(0.8)
-                Button(action: onDisarm) {
-                    Label("Touch ID or click to disarm", systemImage: "touchid")
-                        .font(.system(size: 22, weight: .semibold))
-                        .padding(.horizontal, 24)
-                        .padding(.vertical, 10)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(.black)
-                .controlSize(.large)
-                .padding(.top, 20)
+                disarmControls
+                    .padding(.top, 20)
             }
             .foregroundColor(.white)
             .padding(60)
@@ -90,6 +131,31 @@ private struct AlarmView: View {
             withAnimation(.easeInOut(duration: 0.35).repeatForever(autoreverses: true)) {
                 flash = true
             }
+        }
+    }
+
+    @ViewBuilder private var disarmControls: some View {
+        VStack(spacing: 14) {
+            if let touchID = model.touchIDView {
+                if isPrimary {
+                    TouchIDHost(view: touchID)
+                        .frame(width: 120, height: 120)
+                    Text("Touch ID to disarm")
+                        .font(.system(size: 22, weight: .semibold))
+                } else {
+                    Label("Touch ID on the main display", systemImage: "touchid")
+                        .font(.system(size: 22, weight: .semibold))
+                }
+            }
+            Button(action: onPassword) {
+                Text(model.touchIDView == nil ? "Disarm with Touch ID or password" : "Use password…")
+                    .font(.system(size: model.touchIDView == nil ? 22 : 17, weight: .semibold))
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 8)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.black)
+            .controlSize(.large)
         }
     }
 }

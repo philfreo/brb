@@ -16,6 +16,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem.menu = menu
         alarm.onStateChange = { [weak self] _ in self?.updateIcon() }
         updateIcon()
+        if ProcessInfo.processInfo.environment["PLUGGUARD_PREVIEW_OVERLAY"] == "1" {
+            alarm.showPreview()
+        }
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
