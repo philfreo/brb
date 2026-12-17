@@ -28,6 +28,8 @@ final class AlarmController {
     private var workspaceObservers: [NSObjectProtocol] = []
     private var unlockObserver: NSObjectProtocol?
     private var lidSleepDisabled = false
+    /// The lid mode in effect for this arming (may be downgraded at arm time).
+    private var activeLidMode: LidMode = .sleep
     private var testTimer: Timer?
     /// The system Touch ID / password dialog is up.
     private var authInProgress = false
@@ -36,23 +38,35 @@ final class AlarmController {
     private var biometricContext: LAContext?
 
     /// Arms the alarm. Returns an error message if it can't be armed.
-    func arm() -> String? {
+    /// `interactive` is false when arming on its own (Wi-Fi auto-arm on screen
+    /// lock), where no admin password prompt can be shown.
+    func arm(interactive: Bool = true) -> String? {
         guard state == .disarmed else { return nil }
-        guard settings.triggerOnUnplug || settings.triggerOnLidClose else {
-            return "Turn on at least one trigger (charger unplugged or lid closed) first."
+        var lidMode = settings.lidMode
+        guard settings.triggerOnUnplug || lidMode == .alarm else {
+            return "Turn on \"Charger is unplugged\" or set the lid to sound the alarm first."
         }
         if settings.triggerOnUnplug && !PowerMonitor.isOnACPower() {
             return "Plug in the charger before arming."
         }
-        if settings.triggerOnLidClose {
-            if LidMonitor.isLidClosed() == true {
-                return "Open the lid before arming the lid-closed trigger."
-            }
-            guard SleepGuard.preventLidSleep() else {
-                return "PlugGuard couldn't stop the Mac from sleeping when the lid closes, so the lid trigger can't sound the alarm. Allow the admin prompt, or turn off \"Lid closed\"."
-            }
-            lidSleepDisabled = true
+        if lidMode == .alarm && LidMonitor.isLidClosed() == true {
+            return "Open the lid before arming with \"Lid closed: sound the alarm\"."
         }
+        if lidMode != .sleep {
+            // Keeping the Mac awake with the lid closed needs root (pmset).
+            if !interactive && !SleepGuard.isHelperInstalled {
+                NSLog("PlugGuard: lid helper not installed, so auto-arm lets the Mac sleep when the lid closes")
+                if lidMode == .stayAwake { lidMode = .sleep }
+            } else {
+                guard SleepGuard.preventLidSleep() else {
+                    return lidMode == .alarm
+                        ? "PlugGuard couldn't stop the Mac from sleeping when the lid closes, so closing the lid can't sound the alarm. Allow the admin prompt, or pick another lid option."
+                        : "PlugGuard couldn't keep the Mac awake with the lid closed. Allow the admin prompt, or pick \"Lid closed: let the Mac sleep\"."
+                }
+                lidSleepDisabled = true
+            }
+        }
+        activeLidMode = lidMode
 
         SleepGuard.preventIdleSleep()
         if settings.triggerOnUnplug {
@@ -60,7 +74,7 @@ final class AlarmController {
                 if !onAC { self?.trigger("The charger was unplugged.") }
             }
         }
-        if settings.triggerOnLidClose {
+        if lidMode == .alarm {
             lid.start { [weak self] in self?.trigger("The lid was closed.") }
         }
         observeSleepAndWake()
@@ -262,7 +276,7 @@ final class AlarmController {
             forName: NSWorkspace.willSleepNotification, object: nil, queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self, self.state == .armed, self.settings.triggerOnLidClose else { return }
+                guard let self, self.state == .armed, self.activeLidMode == .alarm else { return }
                 self.trigger("The Mac was put to sleep.")
             }
         })

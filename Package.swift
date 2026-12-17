@@ -14,6 +14,9 @@ let package = Package(
                 .linkedFramework("AVFoundation"),
                 .linkedFramework("LocalAuthentication"),
                 .linkedFramework("LocalAuthenticationEmbeddedUI"),
+                .linkedFramework("CoreWLAN"),
+                .linkedFramework("CoreLocation"),
+                .linkedFramework("UserNotifications"),
                 .linkedFramework("ServiceManagement"),
             ]
         )

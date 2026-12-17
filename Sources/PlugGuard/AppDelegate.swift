@@ -16,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem.menu = menu
         alarm.onStateChange = { [weak self] _ in self?.updateIcon() }
         updateIcon()
+        AutoArm.shared.start()
         if ProcessInfo.processInfo.environment["PLUGGUARD_PREVIEW_OVERLAY"] == "1" {
             alarm.showPreview()
         }
@@ -71,7 +72,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         menu.addItem(header("Sound the alarm when"))
         menu.addItem(toggle("Charger is unplugged", settings.triggerOnUnplug, #selector(toggleUnplug), enabled: !locked))
-        menu.addItem(toggle("Lid is closed", settings.triggerOnLidClose, #selector(toggleLid), enabled: !locked))
+        menu.addItem(.separator())
+
+        menu.addItem(header("When the lid closes"))
+        let lidOptions: [(LidMode, String)] = [
+            (.stayAwake, "Stay awake, keep watching the charger"),
+            (.alarm, "Sound the alarm"),
+            (.sleep, "Let the Mac sleep (unplugs caught on wake)"),
+        ]
+        for (mode, title) in lidOptions {
+            let option = toggle(title, settings.lidMode == mode, #selector(pickLidMode(_:)), enabled: !locked)
+            option.representedObject = mode.rawValue
+            menu.addItem(option)
+        }
+        if settings.lidMode != .sleep {
+            if SleepGuard.isHelperInstalled {
+                let done = NSMenuItem(title: "Admin setup done ✓", action: nil, keyEquivalent: "")
+                let sub = NSMenu()
+                sub.addItem(item("Remove admin setup (asks for password)…", #selector(removeHelper), enabled: !locked))
+                done.submenu = sub
+                menu.addItem(done)
+            } else {
+                menu.addItem(item("Needs one-time admin setup…", #selector(installHelper), enabled: !locked))
+            }
+        }
+        menu.addItem(.separator())
+
+        addAutoArmSection(to: menu)
         menu.addItem(.separator())
 
         menu.addItem(header("Disarm"))
@@ -88,8 +115,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         menu.addItem(item("Test siren (2 seconds)", #selector(testSiren), enabled: !locked))
         menu.addItem(item(PhotoCapture.usesICloud ? "Open photos folder (iCloud Drive)" : "Open photos folder", #selector(openPhotos)))
-        let helperTitle = SleepGuard.isHelperInstalled ? "Remove lid helper (asks for password)…" : "Install lid helper (no password when arming)…"
-        menu.addItem(item(helperTitle, #selector(toggleHelper), enabled: !locked))
         menu.addItem(toggle("Launch at login", SMAppService.mainApp.status == .enabled, #selector(toggleLoginItem)))
         menu.addItem(.separator())
         menu.addItem(item("Quit PlugGuard", #selector(quit), key: "q"))
@@ -101,7 +126,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case .armed:
             var watching: [String] = []
             if settings.triggerOnUnplug { watching.append("charger") }
-            if settings.triggerOnLidClose { watching.append("lid") }
+            if settings.lidMode == .alarm { watching.append("lid") }
             return "Armed: watching " + watching.joined(separator: " and ")
         case .triggered(let reason): return "ALARM: " + reason
         }
@@ -134,6 +159,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // MARK: Actions
 
     @objc private func arm() {
+        if settings.lidMode != .sleep && !SleepGuard.isHelperInstalled {
+            offerHelperInstall()
+        }
         if let error = alarm.arm() {
             showAlert("Can't arm yet", error)
         }
@@ -143,7 +171,101 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func toggleUnplug() { settings.triggerOnUnplug.toggle() }
     @objc private func toggleDisarmOnUnlock() { settings.disarmOnUnlock.toggle() }
-    @objc private func toggleLid() { settings.triggerOnLidClose.toggle() }
+    @objc private func pickLidMode(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let mode = LidMode(rawValue: raw) else { return }
+        settings.lidMode = mode
+        if mode != .sleep && !SleepGuard.isHelperInstalled {
+            offerHelperInstall()
+        }
+    }
+
+    /// Keeping the Mac awake with the lid closed runs `pmset`, which needs
+    /// admin rights. Installing the helper once means arming (including
+    /// automatic arming while the screen is locked) never needs a password.
+    private func offerHelperInstall() {
+        let alert = NSAlert()
+        alert.messageText = "One-time admin setup"
+        alert.informativeText = "To stay awake (or sound the alarm) when the lid closes, PlugGuard turns lid-close sleep off while armed and back on when disarmed. That needs your admin password. Do it once now, and arming never asks again. Without it, PlugGuard asks for the password each time you arm, and Wi-Fi auto-arm lets the Mac sleep when the lid closes."
+        alert.addButton(withTitle: "Set Up Now")
+        alert.addButton(withTitle: "Not Now")
+        NSApp.activate(ignoringOtherApps: true)
+        if alert.runModal() == .alertFirstButtonReturn {
+            installHelper()
+        }
+    }
+
+    @objc private func installHelper() {
+        if SleepGuard.installHelper() {
+            showAlert("Admin setup done",
+                      "Arming no longer asks for your password. PlugGuard can only turn lid-close sleep off and on.")
+        }
+    }
+
+    @objc private func removeHelper() { SleepGuard.uninstallHelper() }
+
+    // MARK: Wi-Fi auto-arm
+
+    private func addAutoArmSection(to menu: NSMenu) {
+        let wifi = WiFiWatcher.shared
+        let autoArm = AutoArm.shared
+        menu.addItem(header("Auto-arm when I lock my screen"))
+        switch wifi.authorization {
+        case .notDetermined:
+            menu.addItem(item("Turn on Wi-Fi auto-arm…", #selector(enableAutoArm)))
+            return
+        case .denied, .restricted:
+            menu.addItem(disabled("Allow Location for PlugGuard in System Settings to use Wi-Fi auto-arm"))
+            menu.addItem(item("Open Location Services Settings…", #selector(openLocationSettings)))
+            return
+        default:
+            break
+        }
+        if let ssid = wifi.ssid {
+            menu.addItem(disabled("Current network: \(ssid)"))
+            let on = toggle("Auto-arm on \(ssid)", autoArm.isAutoArmNetwork(ssid), #selector(toggleAutoArmCurrent))
+            menu.addItem(on)
+        } else {
+            menu.addItem(disabled("Current network: none"))
+        }
+        if !settings.autoArmNetworks.isEmpty {
+            let saved = NSMenuItem(title: "Saved networks", action: nil, keyEquivalent: "")
+            let sub = NSMenu()
+            for network in settings.autoArmNetworks {
+                let remove = item("Remove \u{201C}\(network)\u{201D}", #selector(removeAutoArmNetwork(_:)))
+                remove.representedObject = network
+                sub.addItem(remove)
+            }
+            saved.submenu = sub
+            menu.addItem(saved)
+        }
+        menu.addItem(toggle("Ask when I join a new network", settings.askOnNewNetwork, #selector(toggleAskOnNewNetwork)))
+    }
+
+    @objc private func enableAutoArm() { AutoArm.shared.enable() }
+
+    @objc private func openLocationSettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    @objc private func toggleAutoArmCurrent() {
+        guard let ssid = WiFiWatcher.shared.ssid else { return }
+        let autoArm = AutoArm.shared
+        let turningOn = !autoArm.isAutoArmNetwork(ssid)
+        autoArm.setAutoArm(turningOn, for: ssid)
+        if turningOn { autoArm.enable() }
+    }
+
+    @objc private func removeAutoArmNetwork(_ sender: NSMenuItem) {
+        guard let network = sender.representedObject as? String else { return }
+        AutoArm.shared.setAutoArm(false, for: network)
+    }
+
+    @objc private func toggleAskOnNewNetwork() {
+        settings.askOnNewNetwork.toggle()
+        if settings.askOnNewNetwork { AutoArm.shared.enable() }
+    }
     @objc private func toggleMaxVolume() { settings.maxVolume.toggle() }
     @objc private func toggleSpeakers() { settings.useBuiltInSpeakers.toggle() }
 
@@ -195,15 +317,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func openPhotos() {
         try? FileManager.default.createDirectory(at: PhotoCapture.folder, withIntermediateDirectories: true)
         NSWorkspace.shared.open(PhotoCapture.folder)
-    }
-
-    @objc private func toggleHelper() {
-        if SleepGuard.isHelperInstalled {
-            SleepGuard.uninstallHelper()
-        } else if SleepGuard.installHelper() {
-            showAlert("Lid helper installed",
-                      "Arming with \"Lid is closed\" no longer asks for your password. It only allows PlugGuard to turn lid-close sleep off and on.")
-        }
     }
 
     @objc private func toggleLoginItem() {

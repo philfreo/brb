@@ -14,6 +14,8 @@
     <key>LSMinimumSystemVersion</key><string>13.0</string>
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>
+    <key>NSLocationUsageDescription</key><string>PlugGuard reads your Wi-Fi network name to arm automatically at places you choose. Your location is never stored or sent.</string>
+    <key>NSLocationWhenInUseUsageDescription</key><string>PlugGuard reads your Wi-Fi network name to arm automatically at places you choose. Your location is never stored or sent.</string>
     <key>NSCameraUsageDescription</key><string>PlugGuard takes a photo of whoever sets off the alarm, if you turn that on.</string>
 </dict>
 </plist>
