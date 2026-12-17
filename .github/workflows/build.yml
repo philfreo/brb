@@ -1,0 +1,37 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build PlugGuard.app (universal)
+        run: ./scripts/build-app.sh
+
+      - name: Zip
+        run: ditto -c -k --keepParent build/PlugGuard.app PlugGuard.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PlugGuard
+          path: PlugGuard.zip
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" PlugGuard.zip \
+            --title "PlugGuard ${GITHUB_REF_NAME#v}" \
+            --notes "Download PlugGuard.zip, unzip it and move PlugGuard.app to Applications. See the README for the first-launch step." \
+            || gh release upload "$GITHUB_REF_NAME" PlugGuard.zip --clobber
