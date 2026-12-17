@@ -26,6 +26,8 @@ final class AlarmController {
     private var workspaceObservers: [NSObjectProtocol] = []
     private var lidSleepDisabled = false
     private var testTimer: Timer?
+    private var authInProgress = false
+    private var autoPromptWork: DispatchWorkItem?
 
     /// Arms the alarm. Returns an error message if it can't be armed.
     func arm() -> String? {
@@ -69,6 +71,8 @@ final class AlarmController {
         }
         siren.start()
         overlay.show(reason: reason) { [weak self] in self?.requestDisarm() }
+        // Bring up Touch ID / password on its own, no click needed.
+        scheduleAutoPrompt(after: 0.6)
         PhoneAlert.send(title: "Mac alarm triggered", message: reason)
         if settings.capturePhoto {
             camera.capture { url, jpeg in
@@ -80,20 +84,42 @@ final class AlarmController {
     /// Asks for Touch ID / password, then disarms.
     func requestDisarm(completion: ((Bool) -> Void)? = nil) {
         guard state != .disarmed else { completion?(true); return }
+        // A prompt is already up; ignore duplicate taps.
+        guard !authInProgress else { return }
+        authInProgress = true
         overlay.lowerForAuthentication()
         NSApp.activate(ignoringOtherApps: true)
         Authenticator.authenticate(reason: "disarm the alarm") { [weak self] ok in
             guard let self else { return }
+            self.authInProgress = false
             if ok {
                 self.disarmNow()
             } else {
                 self.overlay.raiseAgain()
+                // Cancelled or failed: ask again shortly. The siren keeps going.
+                self.scheduleAutoPrompt(after: 3)
             }
             completion?(ok)
         }
     }
 
+    /// Shows the Touch ID / password prompt after `delay`, if the alarm is
+    /// still sounding and no prompt is already up.
+    private func scheduleAutoPrompt(after delay: TimeInterval) {
+        autoPromptWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, case .triggered = self.state, !self.authInProgress else { return }
+                self.requestDisarm()
+            }
+        }
+        autoPromptWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
     private func disarmNow() {
+        autoPromptWork?.cancel()
+        autoPromptWork = nil
         power.stop()
         lid.stop()
         siren.stop()
@@ -152,6 +178,7 @@ final class AlarmController {
                     if !self.overlay.isVisible {
                         self.overlay.show(reason: reason) { [weak self] in self?.requestDisarm() }
                     }
+                    self.scheduleAutoPrompt(after: 1)
                 case .disarmed:
                     break
                 }

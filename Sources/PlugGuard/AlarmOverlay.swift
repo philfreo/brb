@@ -73,7 +73,7 @@ private struct AlarmView: View {
                     .font(.system(size: 22))
                     .opacity(0.8)
                 Button(action: onDisarm) {
-                    Label("Disarm with Touch ID or password", systemImage: "touchid")
+                    Label("Touch ID or click to disarm", systemImage: "touchid")
                         .font(.system(size: 22, weight: .semibold))
                         .padding(.horizontal, 24)
                         .padding(.vertical, 10)
