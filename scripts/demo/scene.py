@@ -503,7 +503,6 @@ def closeup_alarm(t):
     img = img.transform(img.size, Image.AFFINE, (1, 0, ox, 0, 1, 0), fillcolor=(200, 40, 40))
     d = ImageDraw.Draw(img)
     sound_label(d, "WEE-OOO!" if int(t * 3) % 2 == 0 else "WEE-OOO!!", 120 + (int(t * 3) % 2) * 900, 60, 120)
-    caption(d, "The charger was unplugged.")
     return img
 
 def title(t):
