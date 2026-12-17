@@ -6,7 +6,8 @@ volume (even if the Mac was muted) and a warning covers every screen until you d
 with Touch ID or your password.
 
 <p align="center">
-  <img src="docs/demo.gif" width="560" alt="Cartoon: a thief unplugs a laptop at a café, the laptop flashes red and screams WEE-OOO, the thief flees, and the owner turns it off with Touch ID">
+  <a href="docs/plugguard-demo.mp4"><img src="docs/demo.gif" width="560" alt="Cartoon: a guy at a café has to rush to the bathroom, arms PlugGuard and locks his screen; a thief unplugs the laptop, the siren blares, the thief flees, and the guy comes back and turns it off with Touch ID"></a>
+  <br><sub><a href="docs/plugguard-demo.mp4">▶ Watch it with sound</a></sub>
 </p>
 
 | The alarm screen | The menu |
@@ -206,7 +207,7 @@ push and pull request, and tags named `v*` publish a release with `PlugGuard.zip
 item, a new permission) updates the README in the same pull request, and the screenshots
 when the screens change. `PLUGGUARD_RENDER_SCREENSHOTS=docs/screenshots
 build/PlugGuard.app/Contents/MacOS/PlugGuard` re-renders the alarm screen without showing
-it or making a sound. `docs/screenshots/menu.png` is a regular screenshot of the open menu (⌘⇧4, then Space), and `docs/demo.gif` is the cartoon at the top. `open --env PLUGGUARD_PREVIEW_OVERLAY=1 build/PlugGuard.app` shows
+it or making a sound. `docs/screenshots/menu.png` is a regular screenshot of the open menu (⌘⇧4, then Space), and `scripts/demo/render.sh` re-renders the cartoon at the top (`docs/plugguard-demo.mp4` with sound, `docs/demo.gif` as the silent preview). `open --env PLUGGUARD_PREVIEW_OVERLAY=1 build/PlugGuard.app` shows
 the real alarm screen silently (dismiss it with Touch ID).
 
 ## License
