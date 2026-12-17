@@ -17,6 +17,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         alarm.onStateChange = { [weak self] _ in self?.updateIcon() }
         updateIcon()
         AutoArm.shared.start()
+        if let folder = ProcessInfo.processInfo.environment["PLUGGUARD_RENDER_SCREENSHOTS"] {
+            ScreenshotRenderer.render(to: URL(fileURLWithPath: folder))
+            NSApp.terminate(nil)
+            return
+        }
         if ProcessInfo.processInfo.environment["PLUGGUARD_PREVIEW_OVERLAY"] == "1" {
             alarm.showPreview()
         }

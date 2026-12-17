@@ -98,16 +98,18 @@ private struct TouchIDHost: NSViewRepresentable {
     }
 }
 
-private struct AlarmView: View {
+struct AlarmView: View {
     let reason: String
     let isPrimary: Bool
     @ObservedObject var model: AlarmOverlayModel
     let onPassword: () -> Void
+    /// Off when rendering a still image (docs screenshots).
+    var animate = true
     @State private var flash = false
 
     var body: some View {
         ZStack {
-            (flash ? Color.red : Color(red: 0.35, green: 0, blue: 0))
+            (flash || !animate ? Color.red : Color(red: 0.35, green: 0, blue: 0))
                 .ignoresSafeArea()
             VStack(spacing: 28) {
                 Image(systemName: "exclamationmark.triangle.fill")
@@ -128,6 +130,7 @@ private struct AlarmView: View {
             .padding(60)
         }
         .onAppear {
+            guard animate else { return }
             withAnimation(.easeInOut(duration: 0.35).repeatForever(autoreverses: true)) {
                 flash = true
             }
