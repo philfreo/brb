@@ -33,6 +33,12 @@ final class Settings: @unchecked Sendable {
         get { bool("capturePhoto", false) }
         set { d.set(newValue, forKey: "capturePhoto") }
     }
+    /// Disarm when the owner unlocks the Mac (or switches back to this user),
+    /// since unlocking already proves it's them.
+    var disarmOnUnlock: Bool {
+        get { bool("disarmOnUnlock", true) }
+        set { d.set(newValue, forKey: "disarmOnUnlock") }
+    }
     /// Optional ntfy.sh (or self-hosted ntfy) topic URL for phone alerts.
     var phoneAlertURL: String {
         get { d.string(forKey: "phoneAlertURL") ?? "" }

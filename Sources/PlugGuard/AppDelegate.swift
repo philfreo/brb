@@ -74,6 +74,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(toggle("Lid is closed", settings.triggerOnLidClose, #selector(toggleLid), enabled: !locked))
         menu.addItem(.separator())
 
+        menu.addItem(header("Disarm"))
+        menu.addItem(toggle("Disarm when I unlock my Mac", settings.disarmOnUnlock, #selector(toggleDisarmOnUnlock)))
+        menu.addItem(.separator())
+
         menu.addItem(header("When it sounds"))
         menu.addItem(toggle("Max volume, even if muted", settings.maxVolume, #selector(toggleMaxVolume), enabled: !locked))
         menu.addItem(toggle("Play through built-in speakers", settings.useBuiltInSpeakers, #selector(toggleSpeakers), enabled: !locked && settings.maxVolume))
@@ -138,6 +142,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func disarm() { alarm.requestDisarm() }
 
     @objc private func toggleUnplug() { settings.triggerOnUnplug.toggle() }
+    @objc private func toggleDisarmOnUnlock() { settings.disarmOnUnlock.toggle() }
     @objc private func toggleLid() { settings.triggerOnLidClose.toggle() }
     @objc private func toggleMaxVolume() { settings.maxVolume.toggle() }
     @objc private func toggleSpeakers() { settings.useBuiltInSpeakers.toggle() }

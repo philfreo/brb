@@ -26,6 +26,7 @@ final class AlarmController {
     private let overlay = AlarmOverlay()
     private let camera = PhotoCapture()
     private var workspaceObservers: [NSObjectProtocol] = []
+    private var unlockObserver: NSObjectProtocol?
     private var lidSleepDisabled = false
     private var testTimer: Timer?
     /// The system Touch ID / password dialog is up.
@@ -209,6 +210,10 @@ final class AlarmController {
         let center = NSWorkspace.shared.notificationCenter
         workspaceObservers.forEach { center.removeObserver($0) }
         workspaceObservers.removeAll()
+        if let unlockObserver {
+            DistributedNotificationCenter.default().removeObserver(unlockObserver)
+            self.unlockObserver = nil
+        }
         state = .disarmed
     }
 
@@ -228,8 +233,31 @@ final class AlarmController {
         if state == .disarmed || state == .armed { siren.stop() }
     }
 
+    /// The owner unlocked the Mac or switched back to this user account, which
+    /// already proves it's them: disarm without asking again.
+    private func ownerReturned() {
+        guard settings.disarmOnUnlock, state != .disarmed else { return }
+        NSLog("PlugGuard: disarmed because the Mac was unlocked")
+        if authInProgress {
+            // A system Touch ID / password dialog may still be up. It can't be
+            // dismissed from here, but its result is ignored once disarmed.
+            authInProgress = false
+        }
+        disarmNow()
+    }
+
     private func observeSleepAndWake() {
         let center = NSWorkspace.shared.notificationCenter
+        workspaceObservers.append(center.addObserver(
+            forName: NSWorkspace.sessionDidBecomeActiveNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.ownerReturned() }
+        })
+        unlockObserver = DistributedNotificationCenter.default().addObserver(
+            forName: NSNotification.Name("com.apple.screenIsUnlocked"), object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.ownerReturned() }
+        }
         workspaceObservers.append(center.addObserver(
             forName: NSWorkspace.willSleepNotification, object: nil, queue: .main
         ) { [weak self] _ in

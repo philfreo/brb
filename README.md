@@ -35,7 +35,10 @@ Or `swift run` for a quick debug run, or open `Package.swift` in Xcode.
 
 1. Plug in the charger, click the lock in the menu bar, pick triggers, then **Arm**.
 2. Use **Test siren** first so you know how loud it is.
-3. Disarm before you unplug or close the lid yourself.
+3. Lock the screen (⌃⌘Q) and walk away.
+4. When you come back, unlocking the Mac disarms it, so you won't set it off when you
+   later unplug and leave. Turn off **Disarm when I unlock my Mac** in the menu if you'd
+   rather disarm by hand (then disarm before you unplug or close the lid yourself).
 
 ### About the lid trigger
 
