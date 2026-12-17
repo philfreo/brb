@@ -13,7 +13,7 @@ enum ScreenshotRenderer {
         model.touchIDView = touchIDPlaceholder()
         let view = AlarmView(
             reason: "The charger was unplugged.", isPrimary: true, model: model,
-            onPassword: {}, animate: false
+            onPassword: {}, warnings: .all, animate: false
         )
         write(view, size: NSSize(width: 1440, height: 900), to: folder.appendingPathComponent("alarm-screen.png"))
     }

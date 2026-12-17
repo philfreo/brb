@@ -65,6 +65,25 @@ private final class OverlayWindow: NSWindow {
     override var canBecomeMain: Bool { true }
 }
 
+/// The deterrent lines on the alarm screen. Each one is only shown when it's
+/// true (except Find My, which PlugGuard can't check; the README tells users
+/// to turn on Find My Mac).
+struct AlarmWarnings {
+    enum Photo { case none, iCloud, local }
+    var photo: Photo
+    var ownerAlerted: Bool
+
+    @MainActor static var current: AlarmWarnings {
+        let photoOn = Settings.shared.capturePhoto && PhotoCapture.isAuthorized
+        return AlarmWarnings(
+            photo: !photoOn ? .none : (PhotoCapture.usesICloud ? .iCloud : .local),
+            ownerAlerted: PhoneAlert.isConfigured
+        )
+    }
+
+    static let all = AlarmWarnings(photo: .iCloud, ownerAlerted: true)
+}
+
 @MainActor
 final class AlarmOverlayModel: ObservableObject {
     @Published var touchIDView: NSView?
@@ -103,6 +122,7 @@ struct AlarmView: View {
     let isPrimary: Bool
     @ObservedObject var model: AlarmOverlayModel
     let onPassword: () -> Void
+    var warnings = AlarmWarnings.current
     /// Off when rendering a still image (docs screenshots).
     var animate = true
     @State private var flash = false
@@ -120,9 +140,20 @@ struct AlarmView: View {
                 Text(reason)
                     .font(.system(size: 28, weight: .medium))
                     .opacity(0.9)
-                Text("Plug it back in and return it to its owner.")
-                    .font(.system(size: 22))
-                    .opacity(0.8)
+                VStack(alignment: .leading, spacing: 14) {
+                    warning("location.fill", "Location tracked with Find My")
+                    switch warnings.photo {
+                    case .iCloud: warning("camera.fill", "Your photo was taken and uploaded to iCloud")
+                    case .local: warning("camera.fill", "Your photo was taken")
+                    case .none: EmptyView()
+                    }
+                    if warnings.ownerAlerted {
+                        warning("iphone.radiowaves.left.and.right", "The owner has been alerted")
+                    }
+                }
+                .padding(.top, 8)
+                Text("Put it back and walk away.")
+                    .font(.system(size: 28, weight: .heavy))
                 disarmControls
                     .padding(.top, 20)
             }
@@ -135,6 +166,15 @@ struct AlarmView: View {
                 flash = true
             }
         }
+    }
+
+    private func warning(_ symbol: String, _ text: String) -> some View {
+        Label {
+            Text(text)
+        } icon: {
+            Image(systemName: symbol).frame(width: 52)
+        }
+        .font(.system(size: 27, weight: .bold))
     }
 
     @ViewBuilder private var disarmControls: some View {

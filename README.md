@@ -71,6 +71,17 @@ cd plugguard
 If someone unplugs the charger while it's armed, the siren starts and the alarm screen
 appears. Touch the Touch ID sensor (or click **Use password…**) to stop it.
 
+### What the alarm screen says
+
+Under the reason ("The charger was unplugged."), the screen warns the thief:
+
+- **Location tracked with Find My.** PlugGuard doesn't track location itself, so turn on
+  **Find My Mac** (System Settings > your name > iCloud > Find My Mac) to make this true.
+- **Your photo was taken and uploaded to iCloud**, only when **Take a photo with the
+  camera** is on (it says just "Your photo was taken" if iCloud Drive is off).
+- **The owner has been alerted**, only when phone alerts are set up.
+- **Put it back and walk away.**
+
 ## Settings
 
 Everything is in the menu bar menu.
