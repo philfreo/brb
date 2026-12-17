@@ -5,7 +5,13 @@ before you step away at a café. If someone unplugs the charger, a siren blasts 
 volume (even if the Mac was muted) and a warning covers every screen until you disarm it
 with Touch ID or your password.
 
-![The alarm screen: "This Mac is protected by an alarm", with Touch ID to disarm](docs/screenshots/alarm-screen.png)
+<p align="center">
+  <img src="docs/demo.gif" width="560" alt="Cartoon: a thief unplugs a laptop at a café, the laptop flashes red and screams WEE-OOO, the thief flees, and the owner turns it off with Touch ID">
+</p>
+
+| The alarm screen | The menu |
+| :---: | :---: |
+| <img src="docs/screenshots/alarm-screen.png" width="480" alt="The alarm screen: &quot;This Mac is protected by an alarm&quot;, with Touch ID to disarm"> | <img src="docs/screenshots/menu.png" width="260" alt="The PlugGuard menu: Arm, triggers, lid behavior, Wi-Fi auto-arm, disarm on unlock, alarm options"> |
 
 Fully native (Swift, AppKit and SwiftUI), no dependencies, no account, no tracking.
 Requires macOS 13 Ventura or later, on Apple silicon or Intel.
@@ -200,7 +206,7 @@ push and pull request, and tags named `v*` publish a release with `PlugGuard.zip
 item, a new permission) updates the README in the same pull request, and the screenshots
 when the screens change. `PLUGGUARD_RENDER_SCREENSHOTS=docs/screenshots
 build/PlugGuard.app/Contents/MacOS/PlugGuard` re-renders the alarm screen without showing
-it or making a sound. `open --env PLUGGUARD_PREVIEW_OVERLAY=1 build/PlugGuard.app` shows
+it or making a sound. `docs/screenshots/menu.png` is a regular screenshot of the open menu (⌘⇧4, then Space), and `docs/demo.gif` is the cartoon at the top. `open --env PLUGGUARD_PREVIEW_OVERLAY=1 build/PlugGuard.app` shows
 the real alarm screen silently (dismiss it with Touch ID).
 
 ## License
