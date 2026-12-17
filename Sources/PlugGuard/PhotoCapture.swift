@@ -1,0 +1,73 @@
+@preconcurrency import AVFoundation
+import AppKit
+
+/// Takes a single photo with the default camera and saves it to
+/// ~/Pictures/PlugGuard.
+/// Only one capture runs at a time; state is handed between the main thread
+/// and AVFoundation's callback queue sequentially.
+final class PhotoCapture: NSObject, AVCapturePhotoCaptureDelegate, @unchecked Sendable {
+    private var session: AVCaptureSession?
+    private var output: AVCapturePhotoOutput?
+    private var completion: ((URL, Data) -> Void)?
+
+    static var folder: URL {
+        FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("PlugGuard", isDirectory: true)
+    }
+
+    static var isAuthorized: Bool { AVCaptureDevice.authorizationStatus(for: .video) == .authorized }
+
+    static func requestAccess(_ done: @escaping @MainActor @Sendable (Bool) -> Void) {
+        AVCaptureDevice.requestAccess(for: .video) { ok in
+            Task { @MainActor in done(ok) }
+        }
+    }
+
+    func capture(completion: @escaping (URL, Data) -> Void) {
+        guard session == nil, Self.isAuthorized,
+              let device = AVCaptureDevice.default(for: .video),
+              let input = try? AVCaptureDeviceInput(device: device)
+        else { return }
+        let session = AVCaptureSession()
+        session.sessionPreset = .photo
+        let output = AVCapturePhotoOutput()
+        guard session.canAddInput(input), session.canAddOutput(output) else { return }
+        session.addInput(input)
+        session.addOutput(output)
+        self.session = session
+        self.output = output
+        self.completion = completion
+
+        DispatchQueue.global(qos: .userInitiated).async {
+            session.startRunning()
+            // Give auto-exposure a moment so the photo isn't black.
+            DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + 1.5) {
+                output.capturePhoto(with: AVCapturePhotoSettings(), delegate: self)
+            }
+        }
+    }
+
+    func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
+        let session = self.session
+        let completion = self.completion
+        self.session = nil
+        self.output = nil
+        self.completion = nil
+        DispatchQueue.global().async { session?.stopRunning() }
+
+        guard error == nil, let data = photo.fileDataRepresentation() else {
+            NSLog("PlugGuard: photo failed: \(String(describing: error))")
+            return
+        }
+        let jpeg = NSBitmapImageRep(data: data)?.representation(using: .jpeg, properties: [.compressionFactor: 0.8]) ?? data
+        do {
+            try FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
+            let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
+            let url = Self.folder.appendingPathComponent("alarm-\(stamp).jpg")
+            try jpeg.write(to: url)
+            completion?(url, jpeg)
+        } catch {
+            NSLog("PlugGuard: could not save photo: \(error)")
+        }
+    }
+}
