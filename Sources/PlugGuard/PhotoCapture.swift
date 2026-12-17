@@ -2,7 +2,8 @@
 import AppKit
 
 /// Takes a single photo with the default camera and saves it to
-/// ~/Pictures/PlugGuard.
+/// iCloud Drive > PlugGuard (so it syncs off the Mac and survives if the Mac
+/// is taken), falling back to ~/Pictures/PlugGuard when iCloud Drive is off.
 /// Only one capture runs at a time; state is handed between the main thread
 /// and AVFoundation's callback queue sequentially.
 final class PhotoCapture: NSObject, AVCapturePhotoCaptureDelegate, @unchecked Sendable {
@@ -10,9 +11,20 @@ final class PhotoCapture: NSObject, AVCapturePhotoCaptureDelegate, @unchecked Se
     private var output: AVCapturePhotoOutput?
     private var completion: ((URL, Data) -> Void)?
 
+    /// ~/Library/Mobile Documents/com~apple~CloudDocs, if iCloud Drive is enabled.
+    static var iCloudDrive: URL? {
+        let url = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs", isDirectory: true)
+        var isDir: ObjCBool = false
+        return FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir) && isDir.boolValue ? url : nil
+    }
+
+    static var usesICloud: Bool { iCloudDrive != nil }
+
     static var folder: URL {
-        FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("PlugGuard", isDirectory: true)
+        let base = iCloudDrive
+            ?? FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask)[0]
+        return base.appendingPathComponent("PlugGuard", isDirectory: true)
     }
 
     static var isAuthorized: Bool { AVCaptureDevice.authorizationStatus(for: .video) == .authorized }

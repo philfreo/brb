@@ -15,7 +15,7 @@ disarm with Touch ID or your password.
 - **Full-screen warning** on every display.
 - **Disarm with Touch ID or password** (LocalAuthentication). Quitting while armed needs
   it too.
-- **Photo** of whoever set it off (optional), saved to `~/Pictures/PlugGuard`.
+- **Photo** of whoever set it off (optional), saved to iCloud Drive > PlugGuard, so it syncs off the Mac and survives even if the Mac is taken (falls back to `~/Pictures/PlugGuard` when iCloud Drive is off).
 - **Phone alerts** (optional) through [ntfy](https://ntfy.sh): free, no account. Paste a
   topic URL and you get an urgent push, plus the photo if that is on.
 - Keeps the Mac from idle-sleeping while armed; launch at login.

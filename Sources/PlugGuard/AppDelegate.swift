@@ -80,7 +80,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
 
         menu.addItem(item("Test siren (2 seconds)", #selector(testSiren), enabled: !locked))
-        menu.addItem(item("Open photos folder", #selector(openPhotos)))
+        menu.addItem(item(PhotoCapture.usesICloud ? "Open photos folder (iCloud Drive)" : "Open photos folder", #selector(openPhotos)))
         let helperTitle = SleepGuard.isHelperInstalled ? "Remove lid helper (asks for password)…" : "Install lid helper (no password when arming)…"
         menu.addItem(item(helperTitle, #selector(toggleHelper), enabled: !locked))
         menu.addItem(toggle("Launch at login", SMAppService.mainApp.status == .enabled, #selector(toggleLoginItem)))
