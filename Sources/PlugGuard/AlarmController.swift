@@ -111,6 +111,26 @@ final class AlarmController {
         scheduleAutoPrompt(after: 0.3)
     }
 
+    /// True when the screen is locked (or the session isn't on the console).
+    static var isScreenLocked: Bool {
+        guard let info = CGSessionCopyCurrentDictionary() as? [String: Any] else { return true }
+        return (info["CGSSessionScreenIsLocked"] as? Bool) ?? false
+    }
+
+    /// Armed but not sounding, and the Mac is unlocked: whoever is at it has
+    /// already logged in, so the menu can disarm without asking again.
+    var canDisarmWithoutAuth: Bool { state == .armed && !Self.isScreenLocked }
+
+    /// Disarms from the menu: right away if `canDisarmWithoutAuth`, otherwise
+    /// with Touch ID / password.
+    func disarmFromMenu() {
+        if canDisarmWithoutAuth {
+            disarmNow()
+        } else {
+            requestDisarm()
+        }
+    }
+
     /// Asks for Touch ID / password with the system dialog, then disarms.
     /// Used by the "Use password…" button, the menu and quit-while-armed.
     func requestDisarm(completion: ((Bool) -> Void)? = nil) {

@@ -66,7 +66,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case .disarmed:
             menu.addItem(item("Arm", #selector(arm), key: "a"))
         case .armed, .triggered:
-            menu.addItem(item("Disarm…", #selector(disarm), key: "d"))
+            menu.addItem(item(alarm.canDisarmWithoutAuth ? "Disarm" : "Disarm…", #selector(disarm), key: "d"))
         }
         menu.addItem(.separator())
 
@@ -167,7 +167,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    @objc private func disarm() { alarm.requestDisarm() }
+    @objc private func disarm() { alarm.disarmFromMenu() }
 
     @objc private func toggleUnplug() { settings.triggerOnUnplug.toggle() }
     @objc private func toggleDisarmOnUnlock() { settings.disarmOnUnlock.toggle() }
