@@ -1,4 +1,4 @@
-"""Draws the PlugGuard demo video frames. Usage: scene.py ALARM_PNG MENU_PNG OUT_RAW_DIR? -> writes raw RGB frames to stdout."""
+"""Draws the BRB demo video frames. Usage: scene.py ALARM_PNG MENU_PNG OUT_RAW_DIR? -> writes raw RGB frames to stdout."""
 import math, sys, random
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
@@ -37,11 +37,11 @@ alarm_small = alarm_full.resize((sw, sh), Image.LANCZOS)
 alarm_small_dark = alarm_dark_full.resize((sw, sh), Image.LANCZOS)
 
 menu_src = Image.open(MENU_PNG).convert("RGBA")
-MENU_SCALE = 0.62
+MENU_SCALE = 0.68
 menu_img = menu_src.resize((int(menu_src.width * MENU_SCALE), int(menu_src.height * MENU_SCALE)), Image.LANCZOS)
-ARM_ROW_Y = int(303 * MENU_SCALE)       # "Arm" row in the screenshot
-ARM_ROW_X = int(240 * MENU_SCALE)
-MENU_TOP_PAD = int(150 * MENU_SCALE)     # transparent/shadow margin above the menu
+ARM_ROW_Y = int(203 * MENU_SCALE)       # "Arm" row in the screenshot
+ARM_ROW_X = int(150 * MENU_SCALE)
+MENU_TOP_PAD = int(60 * MENU_SCALE)     # transparent/shadow margin above the menu
 
 def make_desktop(w, h):
     im = Image.new("RGB", (w, h))
@@ -435,7 +435,7 @@ def wide(t, f):
     if t < 3.5: cap = "Big deadline. Fourth latte."
     elif t < 6.2: cap = "...uh oh."
     elif t < 7.8: cap = "Pack up everything? No time."
-    elif 10.0 <= t < 12.0: cap = "RUN."
+    elif 10.0 <= t < 12.0: cap = "\"BRB!\""
     elif 12.0 <= t < 15.5: cap = "Meanwhile..."
     elif 15.5 <= t < 16.2: cap = "*yoink*"
     elif 18.2 <= t < 20.4: cap = "Full volume. Even on mute."
@@ -449,7 +449,7 @@ def closeup_arm(t):
     lt = t - 7.8
     if lt >= 1.75:
         img = LOCK_FULL.copy(); d = ImageDraw.Draw(img)
-        caption(d, "Arm PlugGuard. Lock screen.")
+        caption(d, "Arm BRB. Lock screen.")
         return img
     img = DESKTOP_FULL.copy()
     # a document window
@@ -476,7 +476,7 @@ def closeup_arm(t):
             # highlight Arm row
             hl = Image.new("RGBA", menu_img.size, (0, 0, 0, 0))
             hd = ImageDraw.Draw(hl)
-            hd.rounded_rectangle((int(105 * MENU_SCALE), ARM_ROW_Y - int(28 * MENU_SCALE), int(840 * MENU_SCALE), ARM_ROW_Y + int(28 * MENU_SCALE)), 8, fill=(10, 100, 230, 200))
+            hd.rounded_rectangle((int(72 * MENU_SCALE), ARM_ROW_Y - int(24 * MENU_SCALE), int(708 * MENU_SCALE), ARM_ROW_Y + int(24 * MENU_SCALE)), 8, fill=(10, 100, 230, 200))
             m = Image.alpha_composite(menu_img, hl)
         else:
             m = menu_img
@@ -492,7 +492,7 @@ def closeup_arm(t):
     # cursor arrow
     pts = [(cx, cy), (cx, cy + 44), (cx + 12, cy + 33), (cx + 22, cy + 54), (cx + 30, cy + 50), (cx + 20, cy + 30), (cx + 36, cy + 30)]
     d.polygon(pts, fill="black", outline="white")
-    caption(d, "Arm PlugGuard. Lock screen.")
+    caption(d, "Arm BRB. Lock screen.")
     return img
 
 def closeup_alarm(t):
@@ -515,9 +515,9 @@ def title(t):
     d.rounded_rectangle((cx - 90 * sc, cy - 40 * sc, cx + 90 * sc, cy + 90 * sc), int(22 * sc), fill=(255, 90, 80))
     d.ellipse((cx - 14 * sc, cy + 4 * sc, cx + 14 * sc, cy + 32 * sc), fill=(24, 24, 28))
     d.rectangle((cx - 6 * sc, cy + 24 * sc, cx + 6 * sc, cy + 58 * sc), fill=(24, 24, 28))
-    for txt, f, y, col in (("PlugGuard", font(120), 560, "white"),
-                           ("A free anti-theft alarm for your Mac's menu bar", font(44, False), 730, (200, 200, 205)),
-                           ("github.com/philfreo/plugguard", font(40, False), 820, (255, 120, 110))):
+    for txt, f, y, col in (("BRB", font(150), 540, "white"),
+                           ("Be right back. Your Mac will scream if anyone unplugs it.", font(40, False), 730, (200, 200, 205)),
+                           ("github.com/philfreo/brb", font(40, False), 820, (255, 120, 110))):
         tw = d.textlength(txt, font=f)
         d.text(((BW - tw) / 2, y), txt, font=f, fill=col)
     return img

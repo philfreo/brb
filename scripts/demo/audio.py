@@ -1,4 +1,4 @@
-"""Synthesizes the soundtrack for the PlugGuard demo video. Usage: audio.py OUT.wav"""
+"""Synthesizes the soundtrack for the BRB demo video. Usage: audio.py OUT.wav"""
 import sys, wave
 import numpy as np
 

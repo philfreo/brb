@@ -8,8 +8,8 @@ volume (even if the Mac was muted) and a warning covers every screen until you d
 with Touch ID or your password.
 
 <p align="center">
-  <a href="docs/plugguard-demo.mp4"><img src="docs/demo.gif" width="560" alt="Cartoon: a guy at a café has to rush to the bathroom, arms BRB and locks his screen; a thief unplugs the laptop, the siren blares, the thief flees, and the guy comes back and turns it off with Touch ID"></a>
-  <br><sub><a href="docs/plugguard-demo.mp4">▶ Watch it with sound</a></sub>
+  <a href="docs/brb-demo.mp4"><img src="docs/demo.gif" width="560" alt="Cartoon: a guy at a café has to rush to the bathroom, arms BRB and locks his screen; a thief unplugs the laptop, the siren blares, the thief flees, and the guy comes back and turns it off with Touch ID"></a>
+  <br><sub><a href="docs/brb-demo.mp4">▶ Watch it with sound</a></sub>
 </p>
 
 | The alarm screen | The menu |
@@ -226,7 +226,7 @@ item, a new permission) updates the README in the same pull request, and the scr
 when the screens change. `BRB_RENDER_SCREENSHOTS=docs/screenshots
 build/BRB.app/Contents/MacOS/BRB` re-renders the alarm screen without showing
 it or making a sound. It also redraws `docs/screenshots/menu.png` from the app's real menu code, with sample
-settings (a saved "Starbucks" network) held only in memory, and `scripts/demo/render.sh` re-renders the cartoon at the top (`docs/plugguard-demo.mp4` with sound, `docs/demo.gif` as the silent preview). `open --env BRB_PREVIEW_OVERLAY=1 build/BRB.app` shows
+settings (a saved "Starbucks" network) held only in memory, and `scripts/demo/render.sh` re-renders the cartoon at the top (`docs/brb-demo.mp4` with sound, `docs/demo.gif` as the silent preview). `open --env BRB_PREVIEW_OVERLAY=1 build/BRB.app` shows
 the real alarm screen silently (dismiss it with Touch ID).
 
 ## License
