@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         Migration.runIfNeeded()
         SleepGuard.restoreAfterCrashIfNeeded()
+        if settings.capturePhoto { PhotoCapture.ensureFolder() }
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         let menu = NSMenu()
@@ -280,6 +281,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         PhotoCapture.requestAccess { [weak self] ok in
             if ok {
                 self?.settings.capturePhoto = true
+                PhotoCapture.ensureFolder()
             } else {
                 self?.showAlert("Camera access is off",
                                 "Allow BRB in System Settings > Privacy & Security > Camera to take photos.")
@@ -318,7 +320,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func testSiren() { alarm.testSiren() }
 
     @objc private func openPhotos() {
-        try? FileManager.default.createDirectory(at: PhotoCapture.folder, withIntermediateDirectories: true)
+        PhotoCapture.ensureFolder()
         NSWorkspace.shared.open(PhotoCapture.folder)
     }
 

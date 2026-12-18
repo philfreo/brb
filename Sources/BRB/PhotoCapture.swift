@@ -29,6 +29,12 @@ final class PhotoCapture: NSObject, AVCapturePhotoCaptureDelegate, @unchecked Se
 
     static var isAuthorized: Bool { AVCaptureDevice.authorizationStatus(for: .video) == .authorized }
 
+    /// Creates the photos folder ahead of time, so the first alarm doesn't have
+    /// to (and any iCloud Drive access prompt shows up now, not mid-theft).
+    static func ensureFolder() {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    }
+
     static func requestAccess(_ done: @escaping @MainActor @Sendable (Bool) -> Void) {
         AVCaptureDevice.requestAccess(for: .video) { ok in
             Task { @MainActor in done(ok) }

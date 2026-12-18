@@ -139,7 +139,8 @@ pack up. Unlocking does that for you.
   speakers, so unplugging headphones or a Bluetooth speaker doesn't help.
 - **Take a photo with the camera** (off by default): takes one photo when the alarm goes
   off and saves it to **iCloud Drive > BRB**, so it syncs off the Mac. If iCloud
-  Drive is off, it goes to `~/Pictures/BRB`. **Open photos folder** opens it.
+  Drive is off, it goes to `~/Pictures/BRB`. The folder is created as soon as you turn
+  this on, so it is ready before the first alarm. **Open photos folder** opens it.
 - **Phone alerts (ntfy)…**: install the free [ntfy](https://ntfy.sh) app on your phone,
   subscribe to a long, hard-to-guess topic, and paste its URL (like
   `https://ntfy.sh/some-long-random-name`). You get an urgent push when the alarm goes off,
