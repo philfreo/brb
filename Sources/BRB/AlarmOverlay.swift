@@ -66,7 +66,7 @@ private final class OverlayWindow: NSWindow {
 }
 
 /// The deterrent lines on the alarm screen. Each one is only shown when it's
-/// true (except Find My, which PlugGuard can't check; the README tells users
+/// true (except Find My, which BRB can't check; the README tells users
 /// to turn on Find My Mac).
 struct AlarmWarnings {
     enum Photo { case none, iCloud, local }

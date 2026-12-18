@@ -2,12 +2,12 @@
 import PackageDescription
 
 let package = Package(
-    name: "PlugGuard",
+    name: "BRB",
     platforms: [.macOS(.v13)],
     targets: [
         .executableTarget(
-            name: "PlugGuard",
-            path: "Sources/PlugGuard",
+            name: "BRB",
+            path: "Sources/BRB",
             linkerSettings: [
                 .linkedFramework("IOKit"),
                 .linkedFramework("CoreAudio"),

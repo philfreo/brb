@@ -3,7 +3,7 @@ import Foundation
 /// Optional push alert to a phone via ntfy (https://ntfy.sh, free, or
 /// self-hosted). Install the ntfy app, subscribe to a hard-to-guess topic,
 /// and paste the topic URL (e.g. https://ntfy.sh/my-secret-topic-123) into
-/// PlugGuard.
+/// BRB.
 enum PhoneAlert {
     private static var url: URL? {
         let s = Settings.shared.phoneAlertURL
@@ -22,7 +22,7 @@ enum PhoneAlert {
         request.setValue("rotating_light", forHTTPHeaderField: "Tags")
         request.httpBody = Data(message.utf8)
         URLSession.shared.dataTask(with: request) { _, _, error in
-            if let error { NSLog("PlugGuard: phone alert failed: \(error)") }
+            if let error { NSLog("BRB: phone alert failed: \(error)") }
         }.resume()
     }
 
@@ -35,7 +35,7 @@ enum PhoneAlert {
         request.setValue("urgent", forHTTPHeaderField: "Priority")
         request.httpBody = jpeg
         URLSession.shared.dataTask(with: request) { _, _, error in
-            if let error { NSLog("PlugGuard: photo alert failed: \(error)") }
+            if let error { NSLog("BRB: photo alert failed: \(error)") }
         }.resume()
     }
 }

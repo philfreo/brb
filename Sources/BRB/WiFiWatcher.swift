@@ -6,7 +6,7 @@ import Foundation
 ///
 /// macOS only reveals the SSID to apps with Location permission, so nothing
 /// here asks for it until the owner turns on a Wi-Fi feature from the menu.
-/// PlugGuard never reads or stores an actual location.
+/// BRB never reads or stores an actual location.
 @MainActor
 final class WiFiWatcher: NSObject, CWEventDelegate, CLLocationManagerDelegate {
     static let shared = WiFiWatcher()
@@ -47,7 +47,7 @@ final class WiFiWatcher: NSObject, CWEventDelegate, CLLocationManagerDelegate {
             try client.startMonitoringEvent(with: .ssidDidChange)
             try client.startMonitoringEvent(with: .linkDidChange)
         } catch {
-            NSLog("PlugGuard: couldn't watch Wi-Fi changes: \(error)")
+            NSLog("BRB: couldn't watch Wi-Fi changes: \(error)")
         }
         // Belt and braces: the change events aren't always delivered.
         pollTimer = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in

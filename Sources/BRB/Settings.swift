@@ -53,7 +53,7 @@ final class Settings: @unchecked Sendable {
         get { bool("disarmOnUnlock", true) }
         set { d.set(newValue, forKey: "disarmOnUnlock") }
     }
-    /// Wi-Fi networks (SSIDs) where locking the screen arms PlugGuard.
+    /// Wi-Fi networks (SSIDs) where locking the screen arms BRB.
     var autoArmNetworks: [String] {
         get { d.stringArray(forKey: "autoArmNetworks") ?? [] }
         set { d.set(newValue, forKey: "autoArmNetworks") }

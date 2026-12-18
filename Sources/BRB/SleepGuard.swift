@@ -12,15 +12,19 @@ import IOKit.pwr_mgt
 @MainActor
 enum SleepGuard {
     private static var assertion: IOPMAssertionID = 0
-    private static let flagKey = "lidSleepDisabledByPlugGuard"
-    private static let sudoersPath = "/etc/sudoers.d/plugguard"
+    private static let flagKey = "lidSleepDisabledByBRB"
+    /// Set by the app's old name, PlugGuard; still honored after the rename.
+    private static let legacyFlagKey = "lidSleepDisabledByPlugGuard"
+    private static let sudoersPath = "/etc/sudoers.d/brb"
+    /// Installed by the app's old name, PlugGuard; it allows the same commands.
+    private static let legacySudoersPath = "/etc/sudoers.d/plugguard"
 
     static func preventIdleSleep() {
         guard assertion == 0 else { return }
         IOPMAssertionCreateWithName(
             kIOPMAssertionTypePreventUserIdleSystemSleep as CFString,
             IOPMAssertionLevel(kIOPMAssertionLevelOn),
-            "PlugGuard alarm is armed" as CFString,
+            "BRB alarm is armed" as CFString,
             &assertion
         )
     }
@@ -31,7 +35,10 @@ enum SleepGuard {
         assertion = 0
     }
 
-    static var isHelperInstalled: Bool { FileManager.default.fileExists(atPath: sudoersPath) }
+    static var isHelperInstalled: Bool {
+        FileManager.default.fileExists(atPath: sudoersPath)
+            || FileManager.default.fileExists(atPath: legacySudoersPath)
+    }
 
     /// Returns true if lid-close sleep is now disabled.
     static func preventLidSleep() -> Bool {
@@ -41,9 +48,11 @@ enum SleepGuard {
     }
 
     static func restoreLidSleep() {
-        guard UserDefaults.standard.bool(forKey: flagKey) else { return }
+        let defaults = UserDefaults.standard
+        guard defaults.bool(forKey: flagKey) || defaults.bool(forKey: legacyFlagKey) else { return }
         if setDisableSleep(false) {
-            UserDefaults.standard.set(false, forKey: flagKey)
+            defaults.set(false, forKey: flagKey)
+            defaults.removeObject(forKey: legacyFlagKey)
         }
     }
 
@@ -72,7 +81,7 @@ enum SleepGuard {
 
     @discardableResult
     static func uninstallHelper() -> Bool {
-        runAsAdmin("/bin/rm -f \(sudoersPath)")
+        runAsAdmin("/bin/rm -f \(sudoersPath) \(legacySudoersPath)")
     }
 
     private static func runSudo(_ args: [String]) -> Bool {
@@ -98,7 +107,7 @@ enum SleepGuard {
         var error: NSDictionary?
         NSApp.activate(ignoringOtherApps: true)
         NSAppleScript(source: source)?.executeAndReturnError(&error)
-        if let error { NSLog("PlugGuard: admin command failed: \(error)") }
+        if let error { NSLog("BRB: admin command failed: \(error)") }
         return error == nil
     }
 }

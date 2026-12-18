@@ -1,6 +1,6 @@
 import AppKit
 
-/// Arms PlugGuard when the screen locks on a chosen Wi-Fi network, and
+/// Arms BRB when the screen locks on a chosen Wi-Fi network, and
 /// reminds the owner when they join one.
 @MainActor
 final class AutoArm {
@@ -57,7 +57,7 @@ final class AutoArm {
         if let ssid = wifi.ssid {
             setAutoArm(true, for: ssid)
             notifier.post(id: "network", title: "Auto-arm is on for \(ssid)",
-                          body: "Lock your screen to arm PlugGuard.")
+                          body: "Lock your screen to arm BRB.")
         }
     }
 
@@ -73,7 +73,7 @@ final class AutoArm {
         guard let ssid, isAutoArmNetwork(ssid) else { return }
         notifier.post(
             id: "network", title: "Auto-arm is on for \(ssid)",
-            body: "Lock your screen to arm PlugGuard."
+            body: "Lock your screen to arm BRB."
         )
     }
 
@@ -83,9 +83,9 @@ final class AutoArm {
         wifi.refresh()
         guard let ssid = wifi.ssid, isAutoArmNetwork(ssid) else { return }
         if let error = alarm.arm(interactive: false) {
-            notifier.post(id: "autoArm", title: "PlugGuard didn't arm", body: error)
+            notifier.post(id: "autoArm", title: "BRB didn't arm", body: error)
         } else {
-            NSLog("PlugGuard: auto-armed on \(ssid)")
+            NSLog("BRB: auto-armed on \(ssid)")
         }
     }
 }

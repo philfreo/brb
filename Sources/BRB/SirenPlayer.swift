@@ -33,7 +33,7 @@ final class SirenPlayer {
         do {
             if !engine.isRunning { try engine.start() }
         } catch {
-            NSLog("PlugGuard: audio engine failed to start: \(error)")
+            NSLog("BRB: audio engine failed to start: \(error)")
         }
         player.stop()
         player.scheduleBuffer(buffer, at: nil, options: .loops)

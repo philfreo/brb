@@ -3,19 +3,19 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleDevelopmentRegion</key><string>en</string>
-    <key>CFBundleExecutable</key><string>PlugGuard</string>
-    <key>CFBundleIdentifier</key><string>com.philfreo.PlugGuard</string>
+    <key>CFBundleExecutable</key><string>BRB</string>
+    <key>CFBundleIdentifier</key><string>com.philfreo.BRB</string>
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-    <key>CFBundleName</key><string>PlugGuard</string>
-    <key>CFBundleDisplayName</key><string>PlugGuard</string>
+    <key>CFBundleName</key><string>BRB</string>
+    <key>CFBundleDisplayName</key><string>BRB</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>0.1.0</string>
     <key>CFBundleVersion</key><string>1</string>
     <key>LSMinimumSystemVersion</key><string>13.0</string>
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>
-    <key>NSLocationUsageDescription</key><string>PlugGuard reads your Wi-Fi network name to arm automatically at places you choose. Your location is never stored or sent.</string>
-    <key>NSLocationWhenInUseUsageDescription</key><string>PlugGuard reads your Wi-Fi network name to arm automatically at places you choose. Your location is never stored or sent.</string>
-    <key>NSCameraUsageDescription</key><string>PlugGuard takes a photo of whoever sets off the alarm, if you turn that on.</string>
+    <key>NSLocationUsageDescription</key><string>BRB reads your Wi-Fi network name to arm automatically at places you choose. Your location is never stored or sent.</string>
+    <key>NSLocationWhenInUseUsageDescription</key><string>BRB reads your Wi-Fi network name to arm automatically at places you choose. Your location is never stored or sent.</string>
+    <key>NSCameraUsageDescription</key><string>BRB takes a photo of whoever sets off the alarm, if you turn that on.</string>
 </dict>
 </plist>

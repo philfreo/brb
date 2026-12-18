@@ -8,7 +8,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
 
     private var center: UNUserNotificationCenter { .current() }
 
-    /// Call at launch so banners show while PlugGuard is the active app.
+    /// Call at launch so banners show while BRB is the active app.
     func setUp() {
         center.delegate = self
     }
@@ -16,8 +16,8 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     /// Shows the system permission prompt the first time.
     func requestPermission() {
         center.requestAuthorization(options: [.alert, .sound]) { granted, error in
-            if let error { NSLog("PlugGuard: notification permission error: \(error)") }
-            if !granted { NSLog("PlugGuard: notifications not allowed") }
+            if let error { NSLog("BRB: notification permission error: \(error)") }
+            if !granted { NSLog("BRB: notifications not allowed") }
         }
     }
 
@@ -26,7 +26,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         content.title = title
         content.body = body
         center.add(UNNotificationRequest(identifier: id, content: content, trigger: nil)) { error in
-            if let error { NSLog("PlugGuard: couldn't post notification: \(error)") }
+            if let error { NSLog("BRB: couldn't post notification: \(error)") }
         }
     }
 
@@ -37,7 +37,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         willPresent notification: UNNotification,
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
-        // Show banners even though PlugGuard counts as the active app.
+        // Show banners even though BRB counts as the active app.
         completionHandler([.banner, .sound])
     }
 }

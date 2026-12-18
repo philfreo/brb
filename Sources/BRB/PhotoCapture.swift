@@ -2,8 +2,8 @@
 import AppKit
 
 /// Takes a single photo with the default camera and saves it to
-/// iCloud Drive > PlugGuard (so it syncs off the Mac and survives if the Mac
-/// is taken), falling back to ~/Pictures/PlugGuard when iCloud Drive is off.
+/// iCloud Drive > BRB (so it syncs off the Mac and survives if the Mac
+/// is taken), falling back to ~/Pictures/BRB when iCloud Drive is off.
 /// Only one capture runs at a time; state is handed between the main thread
 /// and AVFoundation's callback queue sequentially.
 final class PhotoCapture: NSObject, AVCapturePhotoCaptureDelegate, @unchecked Sendable {
@@ -24,7 +24,7 @@ final class PhotoCapture: NSObject, AVCapturePhotoCaptureDelegate, @unchecked Se
     static var folder: URL {
         let base = iCloudDrive
             ?? FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask)[0]
-        return base.appendingPathComponent("PlugGuard", isDirectory: true)
+        return base.appendingPathComponent("BRB", isDirectory: true)
     }
 
     static var isAuthorized: Bool { AVCaptureDevice.authorizationStatus(for: .video) == .authorized }
@@ -68,7 +68,7 @@ final class PhotoCapture: NSObject, AVCapturePhotoCaptureDelegate, @unchecked Se
         DispatchQueue.global().async { session?.stopRunning() }
 
         guard error == nil, let data = photo.fileDataRepresentation() else {
-            NSLog("PlugGuard: photo failed: \(String(describing: error))")
+            NSLog("BRB: photo failed: \(String(describing: error))")
             return
         }
         let jpeg = NSBitmapImageRep(data: data)?.representation(using: .jpeg, properties: [.compressionFactor: 0.8]) ?? data
@@ -79,7 +79,7 @@ final class PhotoCapture: NSObject, AVCapturePhotoCaptureDelegate, @unchecked Se
             try jpeg.write(to: url)
             completion?(url, jpeg)
         } catch {
-            NSLog("PlugGuard: could not save photo: \(error)")
+            NSLog("BRB: could not save photo: \(error)")
         }
     }
 }

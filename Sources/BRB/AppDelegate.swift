@@ -8,6 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let settings = Settings.shared
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        Migration.runIfNeeded()
         SleepGuard.restoreAfterCrashIfNeeded()
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -17,12 +18,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         alarm.onStateChange = { [weak self] _ in self?.updateIcon() }
         updateIcon()
         AutoArm.shared.start()
-        if let folder = ProcessInfo.processInfo.environment["PLUGGUARD_RENDER_SCREENSHOTS"] {
-            ScreenshotRenderer.render(to: URL(fileURLWithPath: folder))
+        if let folder = ProcessInfo.processInfo.environment["BRB_RENDER_SCREENSHOTS"] {
+            ScreenshotRenderer.render(to: URL(fileURLWithPath: folder)) { [weak self] menu in
+                self?.menuNeedsUpdate(menu)
+            }
             NSApp.terminate(nil)
             return
         }
-        if ProcessInfo.processInfo.environment["PLUGGUARD_PREVIEW_OVERLAY"] == "1" {
+        if ProcessInfo.processInfo.environment["BRB_PREVIEW_OVERLAY"] == "1" {
             alarm.showPreview()
         }
     }
@@ -44,13 +47,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         switch alarm.state {
         case .disarmed:
             symbol = "lock.open"
-            tip = "PlugGuard: disarmed"
+            tip = "BRB: disarmed"
         case .armed:
             symbol = "lock.fill"
-            tip = "PlugGuard: armed"
+            tip = "BRB: armed"
         case .triggered:
             symbol = "exclamationmark.triangle.fill"
-            tip = "PlugGuard: ALARM"
+            tip = "BRB: ALARM"
         }
         button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: tip)
         button.image?.isTemplate = true
@@ -64,7 +67,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let locked = alarm.state != .disarmed
 
         menu.addItem(disabled(statusLine()))
-        menu.addItem(disabled(PowerMonitor.isOnACPower() ? "Power: charger connected" : "Power: on battery"))
+        let onAC = ScreenshotRenderer.fake?.onAC ?? PowerMonitor.isOnACPower()
+        menu.addItem(disabled(onAC ? "Power: charger connected" : "Power: on battery"))
         menu.addItem(.separator())
 
         switch alarm.state {
@@ -91,7 +95,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(option)
         }
         if settings.lidMode != .sleep {
-            if SleepGuard.isHelperInstalled {
+            if ScreenshotRenderer.fake?.helperInstalled ?? SleepGuard.isHelperInstalled {
                 let done = NSMenuItem(title: "Admin setup done ✓", action: nil, keyEquivalent: "")
                 let sub = NSMenu()
                 sub.addItem(item("Remove admin setup (asks for password)…", #selector(removeHelper), enabled: !locked))
@@ -122,7 +126,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(item(PhotoCapture.usesICloud ? "Open photos folder (iCloud Drive)" : "Open photos folder", #selector(openPhotos)))
         menu.addItem(toggle("Launch at login", SMAppService.mainApp.status == .enabled, #selector(toggleLoginItem)))
         menu.addItem(.separator())
-        menu.addItem(item("Quit PlugGuard", #selector(quit), key: "q"))
+        menu.addItem(item("Quit BRB", #selector(quit), key: "q"))
     }
 
     private func statusLine() -> String {
@@ -190,7 +194,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func offerHelperInstall() {
         let alert = NSAlert()
         alert.messageText = "One-time admin setup"
-        alert.informativeText = "To stay awake (or sound the alarm) when the lid closes, PlugGuard turns lid-close sleep off while armed and back on when disarmed. That needs your admin password. Do it once now, and arming never asks again. Without it, PlugGuard asks for the password each time you arm, and Wi-Fi auto-arm lets the Mac sleep when the lid closes."
+        alert.informativeText = "To stay awake (or sound the alarm) when the lid closes, BRB turns lid-close sleep off while armed and back on when disarmed. That needs your admin password. Do it once now, and arming never asks again. Without it, BRB asks for the password each time you arm, and Wi-Fi auto-arm lets the Mac sleep when the lid closes."
         alert.addButton(withTitle: "Set Up Now")
         alert.addButton(withTitle: "Not Now")
         NSApp.activate(ignoringOtherApps: true)
@@ -202,7 +206,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func installHelper() {
         if SleepGuard.installHelper() {
             showAlert("Admin setup done",
-                      "Arming no longer asks for your password. PlugGuard can only turn lid-close sleep off and on.")
+                      "Arming no longer asks for your password. BRB can only turn lid-close sleep off and on.")
         }
     }
 
@@ -214,16 +218,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let wifi = WiFiWatcher.shared
         let autoArm = AutoArm.shared
         menu.addItem(header("Auto-arm when I lock my screen"))
-        switch wifi.authorization {
+        let fake = ScreenshotRenderer.fake
+        switch fake != nil ? .authorizedAlways : wifi.authorization {
         case .notDetermined:
             // Asks for Location + notifications, then saves the network.
             menu.addItem(item("Auto-arm on this Wi-Fi network…", #selector(addCurrentNetwork)))
         case .denied, .restricted:
-            menu.addItem(disabled("Allow Location for PlugGuard in System Settings to use Wi-Fi auto-arm"))
+            menu.addItem(disabled("Allow Location for BRB in System Settings to use Wi-Fi auto-arm"))
             menu.addItem(item("Open Location Services Settings…", #selector(openLocationSettings)))
         default:
-            wifi.refresh()
-            if let ssid = wifi.ssid {
+            if fake == nil { wifi.refresh() }
+            if let ssid = fake?.ssid ?? wifi.ssid {
                 menu.addItem(toggle("Auto-arm on \u{201C}\(ssid)\u{201D}", autoArm.isAutoArmNetwork(ssid), #selector(toggleAutoArmCurrent)))
             } else {
                 menu.addItem(disabled("Not on Wi-Fi"))
@@ -276,7 +281,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 self?.settings.capturePhoto = true
             } else {
                 self?.showAlert("Camera access is off",
-                                "Allow PlugGuard in System Settings > Privacy & Security > Camera to take photos.")
+                                "Allow BRB in System Settings > Privacy & Security > Camera to take photos.")
             }
         }
     }
@@ -303,7 +308,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             settings.phoneAlertURL = field.stringValue
         case .alertSecondButtonReturn:
             settings.phoneAlertURL = field.stringValue
-            PhoneAlert.send(title: "PlugGuard test", message: "Phone alerts from your Mac are working.")
+            PhoneAlert.send(title: "BRB test", message: "Phone alerts from your Mac are working.")
         default:
             break
         }

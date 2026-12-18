@@ -55,13 +55,13 @@ final class AlarmController {
         if lidMode != .sleep {
             // Keeping the Mac awake with the lid closed needs root (pmset).
             if !interactive && !SleepGuard.isHelperInstalled {
-                NSLog("PlugGuard: lid helper not installed, so auto-arm lets the Mac sleep when the lid closes")
+                NSLog("BRB: lid helper not installed, so auto-arm lets the Mac sleep when the lid closes")
                 if lidMode == .stayAwake { lidMode = .sleep }
             } else {
                 guard SleepGuard.preventLidSleep() else {
                     return lidMode == .alarm
-                        ? "PlugGuard couldn't stop the Mac from sleeping when the lid closes, so closing the lid can't sound the alarm. Allow the admin prompt, or pick another lid option."
-                        : "PlugGuard couldn't keep the Mac awake with the lid closed. Allow the admin prompt, or pick \"Lid closed: let the Mac sleep\"."
+                        ? "BRB couldn't stop the Mac from sleeping when the lid closes, so closing the lid can't sound the alarm. Allow the admin prompt, or pick another lid option."
+                        : "BRB couldn't keep the Mac awake with the lid closed. Allow the admin prompt, or pick \"Lid closed: let the Mac sleep\"."
                 }
                 lidSleepDisabled = true
             }
@@ -102,7 +102,7 @@ final class AlarmController {
     }
 
     /// Shows the alarm screen without the siren, volume, photo or phone alert,
-    /// to check its layout (launch with PLUGGUARD_PREVIEW_OVERLAY=1).
+    /// to check its layout (launch with BRB_PREVIEW_OVERLAY=1).
     func showPreview() {
         guard state == .disarmed else { return }
         let reason = "Preview: no siren is playing."
@@ -271,7 +271,7 @@ final class AlarmController {
     /// already proves it's them: disarm without asking again.
     private func ownerReturned() {
         guard settings.disarmOnUnlock, state != .disarmed else { return }
-        NSLog("PlugGuard: disarmed because the Mac was unlocked")
+        NSLog("BRB: disarmed because the Mac was unlocked")
         if authInProgress {
             // A system Touch ID / password dialog may still be up. It can't be
             // dismissed from here, but its result is ignored once disarmed.
