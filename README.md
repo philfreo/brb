@@ -7,10 +7,7 @@ Arm it before you step away at a café. If someone unplugs the charger, a siren 
 volume (even if the Mac was muted) and a warning covers every screen until you disarm it
 with Touch ID or your password.
 
-<p align="center">
-  <a href="docs/brb-demo.mp4"><img src="docs/demo.gif" width="560" alt="Cartoon: a guy at a café has to rush to the bathroom, arms BRB and locks his screen; a thief unplugs the laptop, the siren blares, the thief flees, and the guy comes back and turns it off with Touch ID"></a>
-  <br><sub><a href="docs/brb-demo.mp4">▶ Watch it with sound</a></sub>
-</p>
+https://github.com/user-attachments/assets/eef0c4fb-1e70-47e5-906b-9369cff88c54
 
 | The alarm screen | The menu |
 | :---: | :---: |
