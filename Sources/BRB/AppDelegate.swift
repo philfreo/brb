@@ -125,6 +125,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(item("Test siren (2 seconds)", #selector(testSiren), enabled: !locked))
         menu.addItem(item(PhotoCapture.usesICloud ? "Open photos folder (iCloud Drive)" : "Open photos folder", #selector(openPhotos)))
         menu.addItem(toggle("Launch at login", SMAppService.mainApp.status == .enabled, #selector(toggleLoginItem)))
+        menu.addItem(item("Open BRB on GitHub", #selector(openGitHub)))
         menu.addItem(.separator())
         menu.addItem(item("Quit BRB", #selector(quit), key: "q"))
     }
@@ -331,6 +332,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } catch {
             showAlert("Couldn't change login item", error.localizedDescription)
         }
+    }
+
+    @objc private func openGitHub() {
+        if let url = URL(string: "https://github.com/philfreo/brb") { NSWorkspace.shared.open(url) }
     }
 
     @objc private func quit() { NSApp.terminate(nil) }

@@ -166,6 +166,7 @@ arm when you lock (say the charger isn't plugged in), a notification tells you w
 ### Other
 
 - **Launch at login** starts BRB when you log in.
+- **Open BRB on GitHub** opens this page, for updates, help and the source.
 
 ## Permissions
 
