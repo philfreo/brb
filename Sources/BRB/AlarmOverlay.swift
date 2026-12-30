@@ -47,11 +47,21 @@ final class AlarmOverlay {
         windows.forEach { $0.level = .normal }
     }
 
-    func raiseAgain() {
+    /// Makes BRB the active app. Tests replace it.
+    var activate: () -> Void = { NSApp.activate(ignoringOtherApps: true) }
+
+    /// Tests pass stand-in windows.
+    func raiseAgain(_ standIns: [NSWindow]? = nil) {
+        let windows = standIns ?? self.windows
         windows.forEach {
             $0.level = Self.alarmLevel
             $0.orderFrontRegardless()
         }
+        // The dialog took the focus, and macOS pauses the embedded Touch ID
+        // until this window has it back.
+        guard let main = windows.first else { return }
+        activate()
+        main.makeKey()
     }
 
     func hide() {
