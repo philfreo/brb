@@ -68,6 +68,8 @@ final class PhoneAlertTests: XCTestCase {
             "", "my-topic", "https://ntfy.sh", "https://ntfy.sh/", "ntfy.sh", "https:///my-topic",
             "https:/ntfy.sh/my-topic", "https//ntfy.sh/my-topic", "ntfy://ntfy.sh/my-topic", "ftp://ntfy.sh/my-topic",
             "https://ntfy.sh/my topic", "https://https://ntfy.sh/my-topic", "http://https://ntfy.sh/my-topic",
+            "https://HTTPS://ntfy.sh/my-topic", "https://http://ntfy.sh/my-topic",
+            "https://ntfy.sh/my-topic?title=My\tMac", "https://ntfy.sh/my-topic?title=My\nMac", "https://nt fy.sh/my-topic",
             "https://ntfy.sh:84301/my-topic", "https://ntfy.sh:0/my-topic", "https://ntfy.sh:99999999999999999999/my-topic",
             // No scheme on a local server: it could be http or https.
             "nas.local:8080/my-topic", "192.168.1.5/my-topic", "localhost:8080/my-topic",
@@ -76,8 +78,13 @@ final class PhoneAlertTests: XCTestCase {
         }
     }
 
-    func testEncodesSpacesInTheQuery() {
-        XCTAssertEqual(parsed("https://ntfy.sh/my-topic?title=My Mac%21"), "https://ntfy.sh/my-topic?title=My%20Mac%21")
+    func testEncodesTheQueryOnce() {
+        for (typed, encoded) in [
+            ("My Mac", "My%20Mac"), ("My Café", "My%20Caf%C3%A9"), ("100% sure", "100%25%20sure"),
+            ("My%20Mac%21", "My%20Mac%21"),
+        ] {
+            XCTAssertEqual(parsed("https://ntfy.sh/my-topic?title=" + typed), "https://ntfy.sh/my-topic?title=" + encoded)
+        }
     }
 
     /// Apple says ATS stopped allowing IP addresses in macOS 14, but macOS 13
@@ -170,12 +177,17 @@ final class PhoneAlertTests: XCTestCase {
 
     // MARK: The alarm
 
+    private var timesShown = 0
+
     /// An overlay that starts alarms for real, but on no screens, and keeps
     /// its notices waiting instead of showing them.
     private func hiddenOverlay() -> AlarmOverlay {
         _ = NSApplication.shared
         let overlay = AlarmOverlay()
-        overlay.screens = { [] }
+        overlay.screens = { [weak self] in
+            self?.timesShown += 1
+            return []
+        }
         overlay.notices = OwnerNotices()
         overlay.notices.isDisarmed = false
         return overlay
@@ -191,6 +203,7 @@ final class PhoneAlertTests: XCTestCase {
         save(server.url("/topic"))
         let overlay = hiddenOverlay()
         overlay.beginAlarm(reason: "Test") {}
+        XCTAssertEqual(timesShown, 1)
         XCTAssertFalse(overlay.model.ownerAlerted)
         try await wait { overlay.model.ownerAlerted }
         XCTAssertTrue(overlay.model.ownerAlerted)
@@ -201,10 +214,15 @@ final class PhoneAlertTests: XCTestCase {
         let server = try serve(["/topic": .status(500)])
         save(server.url("/topic"))
         let overlay = hiddenOverlay()
+        // Two readings, in case the minute changes in between.
+        let before = Date().formatted(date: .abbreviated, time: .shortened)
         overlay.beginAlarm(reason: "Test") {}
+        let after = Date().formatted(date: .abbreviated, time: .shortened)
         try await wait(2) { !overlay.notices.waiting.isEmpty }
         XCTAssertFalse(overlay.model.ownerAlerted)
-        XCTAssertEqual(overlay.notices.waiting.first?.message.contains("500"), true)
+        let message = try XCTUnwrap(overlay.notices.waiting.first?.message)
+        XCTAssertTrue(message.contains("500"))
+        XCTAssertTrue(message.contains(before) || message.contains(after), message)
     }
 
     func testNothingIsReportedWithoutPhoneAlerts() async throws {

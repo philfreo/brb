@@ -23,12 +23,12 @@ final class AlarmOverlay {
         self.model = model
         show(reason: reason, onPassword: onPassword)
         guard !Settings.shared.phoneAlertURL.isEmpty else { return }
-        let time = Date().formatted(date: .omitted, time: .shortened)
+        let time = Date().formatted(date: .abbreviated, time: .shortened)
         PhoneAlert.send(title: "Mac alarm triggered", message: reason) { [notices] failure in
             model.ownerAlerted = failure == nil
             guard let failure else { return }
             notices.post(title: "Phone alert failed",
-                         message: "Alarm at \(time): \(reason)\n\nThe alert may not have reached your phone. \(failure.message)")
+                         message: "Alarm on \(time): \(reason)\n\nThe alert may not have reached your phone. \(failure.message)")
         }
     }
 

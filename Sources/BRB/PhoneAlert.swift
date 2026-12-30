@@ -42,12 +42,12 @@ enum PhoneAlert {
     /// Checks a topic address, adding or upgrading to https:// when that's the
     /// only way it can work.
     static func address(from text: String) -> Result<URL, Failure> {
-        var text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let query = text.firstIndex(of: "?") {
-            text = text[..<query] + text[query...].replacingOccurrences(of: " ", with: "%20")
-        }
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Spaces are fine in the query, where URLComponents encodes them.
+        let query = text.firstIndex(of: "?") ?? text.endIndex
+        let mustBeSolid = text[..<query] + text[query...].replacingOccurrences(of: " ", with: "")
         let hasScheme = text.contains("://")
-        guard text.rangeOfCharacter(from: .whitespacesAndNewlines) == nil,
+        guard mustBeSolid.rangeOfCharacter(from: .whitespacesAndNewlines) == nil,
               var parts = URLComponents(string: hasScheme ? text : "https://" + text),
               let scheme = parts.scheme?.lowercased(), scheme == "https" || scheme == "http",
               let host = parts.host, !host.isEmpty,

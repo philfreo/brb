@@ -33,7 +33,9 @@ final class OwnerNotices: NSObject {
             alert.window.center()
             open.append(alert)
             NSApp.activate(ignoringOtherApps: true)
-            alert.window.makeKeyAndOrderFront(nil)
+            // Shows it even if macOS doesn't let BRB become active.
+            alert.window.orderFrontRegardless()
+            alert.window.makeKey()
         }
         waiting.removeAll()
     }

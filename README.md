@@ -145,11 +145,12 @@ pack up. Unlocking does that for you.
   `https://ntfy.sh/some-long-random-name`). You get an urgent push when the alarm goes off,
   plus the photo if that's on. Anyone who knows the topic name can read it, so make it
   long and random, or use your own ntfy server. **Send test** tells you whether the server
-  accepted a test alert, and why not if it failed. If an alert fails during a real alarm,
-  BRB tells you once you've disarmed it. `http://` to a public name is changed to
-  `https://`, because macOS blocks it. For a server on your own network, `http://` works with
-  a `.local` or single-word name. Some macOS versions block it for IP addresses, so check
-  those with **Send test**.
+  accepted a test alert, and why not if it failed. If the text alert (not the photo) fails
+  during a real alarm, BRB tells you once you've disarmed it. macOS blocks `http://` to
+  public names, so BRB changes it to `https://`, or asks for an `https://` address if yours
+  has a port number. For a server on your own network, `http://` works with a `.local` or
+  single-word name. Some macOS versions block it for IP addresses, so check those with
+  **Send test**.
 
 ### Auto-arm when I lock my screen
 
