@@ -11,10 +11,25 @@ final class AlarmOverlay {
 
     var isVisible: Bool { !windows.isEmpty }
 
+    /// Replaced in tests, to show nothing.
+    var screens: () -> [NSScreen] = { NSScreen.screens }
+    var notices = OwnerNotices.shared
+
+    /// Shows the alarm screen for a new alarm and alerts the owner's phone.
     /// Each alarm gets its own model, so a late reply to an earlier alarm's
     /// phone alert can't change what a later alarm says.
-    func beginAlarm() {
-        model = AlarmOverlayModel()
+    func beginAlarm(reason: String, onPassword: @escaping () -> Void) {
+        let model = AlarmOverlayModel()
+        self.model = model
+        show(reason: reason, onPassword: onPassword)
+        guard !Settings.shared.phoneAlertURL.isEmpty else { return }
+        let time = Date().formatted(date: .omitted, time: .shortened)
+        PhoneAlert.send(title: "Mac alarm triggered", message: reason) { [notices] failure in
+            model.ownerAlerted = failure == nil
+            guard let failure else { return }
+            notices.post(title: "Phone alert failed",
+                         message: "Alarm at \(time): \(reason)\n\nThe alert may not have reached your phone. \(failure.message)")
+        }
     }
 
     /// `onPassword` is the "Use password…" button. The Touch ID area is filled
@@ -23,7 +38,7 @@ final class AlarmOverlay {
         hide()
         // The first screen is the one with the menu bar. One LAContext can only
         // drive one embedded Touch ID view, so it lives on that screen only.
-        for (index, screen) in NSScreen.screens.enumerated() {
+        for (index, screen) in screens().enumerated() {
             let window = OverlayWindow(
                 contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false
             )
@@ -91,13 +106,6 @@ final class AlarmOverlayModel: ObservableObject {
     @Published var touchIDView: NSView?
     /// The phone alert was accepted, so the alarm screen can say so.
     @Published var ownerAlerted = false
-
-    func alertOwner(reason: String, completion: @escaping @MainActor () -> Void = {}) {
-        PhoneAlert.send(title: "Mac alarm triggered", message: reason) { failure in
-            self.ownerAlerted = failure == nil
-            completion()
-        }
-    }
 }
 
 /// Hosts whichever embedded Touch ID view is current, centred.

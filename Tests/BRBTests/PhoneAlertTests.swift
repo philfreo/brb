@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 @testable import BRB
 
@@ -6,7 +7,7 @@ final class PhoneAlertTests: XCTestCase {
     /// Sets the saved address in memory only, as ScreenshotRenderer does.
     private func save(_ address: String) {
         UserDefaults.standard.setVolatileDomain(["phoneAlertURL": address], forName: UserDefaults.argumentDomain)
-        addTeardownBlock { UserDefaults.standard.removeVolatileDomain(forName: UserDefaults.argumentDomain) }
+        addTeardownBlock { UserDefaults.standard.setVolatileDomain([:], forName: UserDefaults.argumentDomain) }
     }
 
     private func serve(_ replies: [String: StubServer.Reply]) throws -> StubServer {
@@ -66,12 +67,45 @@ final class PhoneAlertTests: XCTestCase {
         for address in [
             "", "my-topic", "https://ntfy.sh", "https://ntfy.sh/", "ntfy.sh", "https:///my-topic",
             "https:/ntfy.sh/my-topic", "https//ntfy.sh/my-topic", "ntfy://ntfy.sh/my-topic", "ftp://ntfy.sh/my-topic",
-            "https://ntfy.sh/my topic",
+            "https://ntfy.sh/my topic", "https://https://ntfy.sh/my-topic", "http://https://ntfy.sh/my-topic",
+            "https://ntfy.sh:84301/my-topic", "https://ntfy.sh:0/my-topic", "https://ntfy.sh:99999999999999999999/my-topic",
             // No scheme on a local server: it could be http or https.
             "nas.local:8080/my-topic", "192.168.1.5/my-topic", "localhost:8080/my-topic",
         ] {
             XCTAssertNil(parsed(address), address)
         }
+    }
+
+    func testEncodesSpacesInTheQuery() {
+        XCTAssertEqual(parsed("https://ntfy.sh/my-topic?title=My Mac%21"), "https://ntfy.sh/my-topic?title=My%20Mac%21")
+    }
+
+    /// Apple says ATS stopped allowing IP addresses in macOS 14, but macOS 13
+    /// allows them and macOS 27 allows private ones, so warn instead of refusing.
+    func testWarnsThatHTTPToAnIPAddressMayBeBlocked() {
+        for address in ["http://203.0.113.5/t", "HTTP://203.0.113.5/t", "http://192.168.1.5:8080/t", "http://[2001:db8::1]/t"] {
+            save(address)
+            XCTAssertTrue(PhoneAlert.isConfigured, address)
+            XCTAssertNotNil(PhoneAlert.warning, address)
+        }
+        for address in ["", "https://203.0.113.5/t", "http://nas.local/t", "http://nas/t", "https://ntfy.sh/t"] {
+            save(address)
+            XCTAssertNil(PhoneAlert.warning, address)
+        }
+    }
+
+    func testSavingKeepsTheOldAddressUnlessTheNewOneIsValid() {
+        let key = "phoneAlertURL"
+        let before = UserDefaults.standard.object(forKey: key)
+        addTeardownBlock { UserDefaults.standard.set(before, forKey: key) }
+        XCTAssertNil(PhoneAlert.save("ntfy.sh/my-topic", allowEmpty: false))
+        XCTAssertEqual(Settings.shared.phoneAlertURL, "https://ntfy.sh/my-topic")
+        XCTAssertNotNil(PhoneAlert.save("my-topic", allowEmpty: true))
+        // "Send test" with an empty field has nothing to test.
+        XCTAssertNotNil(PhoneAlert.save(" ", allowEmpty: false))
+        XCTAssertEqual(Settings.shared.phoneAlertURL, "https://ntfy.sh/my-topic")
+        XCTAssertNil(PhoneAlert.save(" ", allowEmpty: true))
+        XCTAssertEqual(Settings.shared.phoneAlertURL, "")
     }
 
     func testAddressSavedWithoutSchemeByAnEarlierVersionWorks() {
@@ -120,8 +154,10 @@ final class PhoneAlertTests: XCTestCase {
 
     func testServerThatNeverAnswersFails() async throws {
         let server = try serve(["/topic": .hang])
+        let start = Date()
         let failure = await send(to: server.url("/topic"), timeout: 1)
         XCTAssertNotNil(failure)
+        XCTAssertLessThan(Date().timeIntervalSince(start), 10)
     }
 
     /// The topic works like a password, and failures are logged and shown.
@@ -132,33 +168,76 @@ final class PhoneAlertTests: XCTestCase {
         XCTAssertEqual(failure?.message.contains("secret-topic"), false)
     }
 
-    // MARK: The alarm screen
+    // MARK: The alarm
 
-    private func alarmScreenSaysAlerted(_ reply: StubServer.Reply) async throws -> Bool {
-        let server = try serve(["/topic": reply])
-        save(server.url("/topic"))
-        let model = AlarmOverlayModel()
-        XCTAssertFalse(model.ownerAlerted)
-        await withCheckedContinuation { done in model.alertOwner(reason: "Test") { done.resume() } }
-        return model.ownerAlerted
+    /// An overlay that starts alarms for real, but on no screens, and keeps
+    /// its notices waiting instead of showing them.
+    private func hiddenOverlay() -> AlarmOverlay {
+        _ = NSApplication.shared
+        let overlay = AlarmOverlay()
+        overlay.screens = { [] }
+        overlay.notices = OwnerNotices()
+        overlay.notices.isDisarmed = false
+        return overlay
     }
 
-    func testAlarmScreenSaysAlertedOnlyAfterSuccess() async throws {
-        let accepted = try await alarmScreenSaysAlerted(.status(200))
-        let rejected = try await alarmScreenSaysAlerted(.status(500))
-        XCTAssertTrue(accepted)
-        XCTAssertFalse(rejected)
+    private func wait(_ seconds: TimeInterval = 5, until done: () -> Bool) async throws {
+        let deadline = Date().addingTimeInterval(seconds)
+        while !done() && Date() < deadline { try await Task.sleep(nanoseconds: 10_000_000) }
+    }
+
+    func testAlarmScreenSaysAlertedOnceTheServerAccepts() async throws {
+        let server = try serve(["/topic": .status(200, delay: 0.3)])
+        save(server.url("/topic"))
+        let overlay = hiddenOverlay()
+        overlay.beginAlarm(reason: "Test") {}
+        XCTAssertFalse(overlay.model.ownerAlerted)
+        try await wait { overlay.model.ownerAlerted }
+        XCTAssertTrue(overlay.model.ownerAlerted)
+        XCTAssertEqual(overlay.notices.waiting.count, 0)
+    }
+
+    func testOwnerIsToldAfterwardsThatTheAlertFailed() async throws {
+        let server = try serve(["/topic": .status(500)])
+        save(server.url("/topic"))
+        let overlay = hiddenOverlay()
+        overlay.beginAlarm(reason: "Test") {}
+        try await wait(2) { !overlay.notices.waiting.isEmpty }
+        XCTAssertFalse(overlay.model.ownerAlerted)
+        XCTAssertEqual(overlay.notices.waiting.first?.message.contains("500"), true)
+    }
+
+    func testNothingIsReportedWithoutPhoneAlerts() async throws {
+        save("")
+        let overlay = hiddenOverlay()
+        overlay.beginAlarm(reason: "Test") {}
+        try await wait(0.3) { !overlay.notices.waiting.isEmpty }
+        XCTAssertFalse(overlay.model.ownerAlerted)
+        XCTAssertEqual(overlay.notices.waiting.count, 0)
     }
 
     func testLateReplyDoesNotAffectTheNextAlarm() async throws {
-        let server = try serve(["/topic": .status(200, delay: 0.5)])
-        save(server.url("/topic"))
-        let overlay = AlarmOverlay()
-        overlay.beginAlarm()
-        await withCheckedContinuation { done in
-            overlay.model.alertOwner(reason: "First alarm") { done.resume() }
-            overlay.beginAlarm()
-        }
+        let server = try serve(["/first": .status(200, delay: 0.3), "/second": .hang])
+        let overlay = hiddenOverlay()
+        save(server.url("/first"))
+        overlay.beginAlarm(reason: "First") {}
+        let first = overlay.model
+        save(server.url("/second"))
+        overlay.beginAlarm(reason: "Second") {}
+        try await wait { first.ownerAlerted }
+        XCTAssertTrue(first.ownerAlerted)
         XCTAssertFalse(overlay.model.ownerAlerted)
+    }
+
+    func testLateFailureNamesTheAlarmItBelongsTo() async throws {
+        let server = try serve(["/first": .status(500, delay: 0.3), "/second": .hang])
+        let overlay = hiddenOverlay()
+        save(server.url("/first"))
+        overlay.beginAlarm(reason: "First") {}
+        save(server.url("/second"))
+        overlay.beginAlarm(reason: "Second") {}
+        try await wait(2) { !overlay.notices.waiting.isEmpty }
+        XCTAssertEqual(overlay.notices.waiting.count, 1)
+        XCTAssertEqual(overlay.notices.waiting.first?.message.contains("First"), true)
     }
 }

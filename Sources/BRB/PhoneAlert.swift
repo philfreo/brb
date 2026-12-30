@@ -10,15 +10,42 @@ enum PhoneAlert {
     /// contains the topic URL, which works like a password.
     struct Failure: Error {
         let message: String
-        static let httpBlocked = Failure(message: "macOS blocks http:// addresses outside your local network. Use an https:// address.")
+        static let httpBlocked = Failure(message: "macOS blocks http:// to this address. Use an https:// address, or a .local name for a server on your own network.")
     }
 
     static var isConfigured: Bool { (try? address(from: Settings.shared.phoneAlertURL).get()) != nil }
 
+    /// Set when the saved address may not work. Which IP addresses macOS lets
+    /// an app reach over http:// depends on its version.
+    static var warning: String? {
+        guard let url = try? address(from: Settings.shared.phoneAlertURL).get(),
+              url.scheme?.lowercased() == "http", let host = url.host, isIPAddress(host) else { return nil }
+        return "macOS may block http:// to an IP address. Use Send test to check that alerts reach your phone."
+    }
+
+    /// Saves what the owner typed, or returns why it can't be used and keeps
+    /// the old address. Saving an empty address turns phone alerts off.
+    static func save(_ text: String, allowEmpty: Bool) -> Failure? {
+        if allowEmpty && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            Settings.shared.phoneAlertURL = ""
+            return nil
+        }
+        switch address(from: text) {
+        case .failure(let failure):
+            return failure
+        case .success(let url):
+            Settings.shared.phoneAlertURL = url.absoluteString
+            return nil
+        }
+    }
+
     /// Checks a topic address, adding or upgrading to https:// when that's the
     /// only way it can work.
     static func address(from text: String) -> Result<URL, Failure> {
-        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        var text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let query = text.firstIndex(of: "?") {
+            text = text[..<query] + text[query...].replacingOccurrences(of: " ", with: "%20")
+        }
         let hasScheme = text.contains("://")
         guard text.rangeOfCharacter(from: .whitespacesAndNewlines) == nil,
               var parts = URLComponents(string: hasScheme ? text : "https://" + text),
@@ -26,7 +53,11 @@ enum PhoneAlert {
               let host = parts.host, !host.isEmpty,
               // Without a scheme, a local server could be either.
               hasScheme || isPublicName(host),
-              parts.path.contains(where: { $0 != "/" })
+              parts.path.contains(where: { $0 != "/" }),
+              // https://https://ntfy.sh/topic
+              !(["http", "https"].contains(host.lowercased()) && parts.path.hasPrefix("//")),
+              // `port` is nil for a number too large to parse.
+              parts.rangeOfPort?.isEmpty ?? true || (1...65535).contains(parts.port ?? 0)
         else {
             return .failure(Failure(message: "Enter the full topic address, starting with https:// and ending with the topic, like https://ntfy.sh/your-secret-topic."))
         }
@@ -39,12 +70,14 @@ enum PhoneAlert {
     }
 
     /// Names like ntfy.sh, which App Transport Security never lets an app
-    /// reach over http://. It allows .local and single-word names and private
-    /// IP addresses.
+    /// reach over http://. It allows .local and single-word names. For IP
+    /// addresses, see `warning`.
     private static func isPublicName(_ host: String) -> Bool {
         let name = host.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
-        return name.contains(".") && !name.hasSuffix(".local") && !name.contains(":") && IPv4Address(name) == nil
+        return name.contains(".") && !name.hasSuffix(".local") && !isIPAddress(name)
     }
+
+    private static func isIPAddress(_ host: String) -> Bool { host.contains(":") || IPv4Address(host) != nil }
 
     /// `completion` gets nil once the server has accepted the alert.
     static func send(

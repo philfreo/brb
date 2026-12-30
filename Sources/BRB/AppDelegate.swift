@@ -6,8 +6,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
     private let alarm = AlarmController.shared
     private let settings = Settings.shared
-    /// The outcome of "Send test", until it has been shown.
-    private var phoneTestResult: (title: String, message: String)?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         Migration.runIfNeeded()
@@ -17,9 +15,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let menu = NSMenu()
         menu.delegate = self
         statusItem.menu = menu
-        alarm.onStateChange = { [weak self] _ in
+        alarm.onStateChange = { [weak self] state in
             self?.updateIcon()
-            Task { self?.showPhoneTestResult() }
+            OwnerNotices.shared.isDisarmed = state == .disarmed
         }
         updateIcon()
         AutoArm.shared.start()
@@ -315,33 +313,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let choice = alert.runModal()
         let sendTest = choice == .alertSecondButtonReturn
         guard sendTest || choice == .alertFirstButtonReturn else { return }
-        if !sendTest && field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            settings.phoneAlertURL = ""
-            return
-        }
-        switch PhoneAlert.address(from: field.stringValue) {
-        case .failure(let failure):
+        if let failure = PhoneAlert.save(field.stringValue, allowEmpty: !sendTest) {
             showAlert("Check the topic address", failure.message)
             editPhoneAddress(field.stringValue)
-        case .success(let url):
-            settings.phoneAlertURL = url.absoluteString
-            if sendTest { sendPhoneTest() }
+        } else if sendTest {
+            sendPhoneTest()
+        } else if let warning = PhoneAlert.warning {
+            OwnerNotices.shared.post(title: "Phone alerts may not work", message: warning)
         }
     }
 
     private func sendPhoneTest() {
-        PhoneAlert.send(title: "BRB test", message: "Phone alerts from your Mac are working.", timeout: 15) { [weak self] failure in
-            self?.phoneTestResult = failure.map { ("Test alert failed", $0.message) }
-                ?? ("Test alert sent", "If it doesn't appear on your phone, check that the ntfy app is subscribed to the same topic.")
-            self?.showPhoneTestResult()
+        PhoneAlert.send(title: "BRB test", message: "Phone alerts from your Mac are working.", timeout: 15) { failure in
+            OwnerNotices.shared.post(
+                title: failure == nil ? "Test alert sent" : "Test alert failed",
+                message: failure?.message
+                    ?? "If it doesn't appear on your phone, check that the ntfy app is subscribed to the same topic."
+            )
         }
-    }
-
-    /// Waits until BRB is disarmed: a dialog would block the alarm screen's buttons.
-    private func showPhoneTestResult() {
-        guard alarm.state == .disarmed, let result = phoneTestResult else { return }
-        phoneTestResult = nil
-        showAlert(result.title, result.message)
     }
 
     @objc private func testSiren() { alarm.testSiren() }
