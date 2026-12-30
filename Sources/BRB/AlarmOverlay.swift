@@ -6,10 +6,16 @@ import SwiftUI
 @MainActor
 final class AlarmOverlay {
     private var windows: [NSWindow] = []
-    private let model = AlarmOverlayModel()
+    private(set) var model = AlarmOverlayModel()
     private static let alarmLevel = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.screenSaverWindow)))
 
     var isVisible: Bool { !windows.isEmpty }
+
+    /// Each alarm gets its own model, so a late reply to an earlier alarm's
+    /// phone alert can't change what a later alarm says.
+    func beginAlarm() {
+        model = AlarmOverlayModel()
+    }
 
     /// `onPassword` is the "Use password…" button. The Touch ID area is filled
     /// in separately with `setTouchIDView`.
@@ -71,22 +77,27 @@ private final class OverlayWindow: NSWindow {
 struct AlarmWarnings {
     enum Photo { case none, iCloud, local }
     var photo: Photo
-    var ownerAlerted: Bool
 
     @MainActor static var current: AlarmWarnings {
         let photoOn = Settings.shared.capturePhoto && PhotoCapture.isAuthorized
-        return AlarmWarnings(
-            photo: !photoOn ? .none : (PhotoCapture.usesICloud ? .iCloud : .local),
-            ownerAlerted: PhoneAlert.isConfigured
-        )
+        return AlarmWarnings(photo: !photoOn ? .none : (PhotoCapture.usesICloud ? .iCloud : .local))
     }
 
-    static let all = AlarmWarnings(photo: .iCloud, ownerAlerted: true)
+    static let all = AlarmWarnings(photo: .iCloud)
 }
 
 @MainActor
 final class AlarmOverlayModel: ObservableObject {
     @Published var touchIDView: NSView?
+    /// The phone alert was accepted, so the alarm screen can say so.
+    @Published var ownerAlerted = false
+
+    func alertOwner(reason: String, completion: @escaping @MainActor () -> Void = {}) {
+        PhoneAlert.send(title: "Mac alarm triggered", message: reason) { failure in
+            self.ownerAlerted = failure == nil
+            completion()
+        }
+    }
 }
 
 /// Hosts whichever embedded Touch ID view is current, centred.
@@ -147,7 +158,7 @@ struct AlarmView: View {
                     case .local: warning("camera.fill", "Your photo was taken")
                     case .none: EmptyView()
                     }
-                    if warnings.ownerAlerted {
+                    if model.ownerAlerted {
                         warning("iphone.radiowaves.left.and.right", "The owner has been alerted")
                     }
                 }

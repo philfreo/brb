@@ -29,6 +29,7 @@ enum ScreenshotRenderer {
     private static func renderAlarmScreen(to url: URL) {
         let model = AlarmOverlayModel()
         model.touchIDView = touchIDPlaceholder()
+        model.ownerAlerted = true
         let view = AlarmView(
             reason: "The charger was unplugged.", isPrimary: true, model: model,
             onPassword: {}, warnings: .all, animate: false

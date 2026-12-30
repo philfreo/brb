@@ -90,10 +90,11 @@ final class AlarmController {
             volume.start(forceBuiltInSpeakers: settings.useBuiltInSpeakers)
         }
         siren.start()
+        overlay.beginAlarm()
         overlay.show(reason: reason) { [weak self] in self?.requestDisarm() }
         // Start listening for Touch ID on its own, no click needed.
         scheduleAutoPrompt(after: 0.3)
-        PhoneAlert.send(title: "Mac alarm triggered", message: reason)
+        overlay.model.alertOwner(reason: reason)
         if settings.capturePhoto {
             camera.capture { url, jpeg in
                 PhoneAlert.sendPhoto(jpeg, filename: url.lastPathComponent)

@@ -78,7 +78,7 @@ Under the reason ("The charger was unplugged."), the screen warns the thief:
   **Find My Mac** (System Settings > your name > iCloud > Find My Mac) to make this true.
 - **Your photo was taken and uploaded to iCloud**, only when **Take a photo with the
   camera** is on (it says just "Your photo was taken" if iCloud Drive is off).
-- **The owner has been alerted**, only when phone alerts are set up.
+- **The owner has been alerted**, only once the ntfy server has accepted the phone alert.
 - **Put it back and walk away.**
 
 ## Settings
@@ -144,7 +144,10 @@ pack up. Unlocking does that for you.
   subscribe to a long, hard-to-guess topic, and paste its URL (like
   `https://ntfy.sh/some-long-random-name`). You get an urgent push when the alarm goes off,
   plus the photo if that's on. Anyone who knows the topic name can read it, so make it
-  long and random, or use your own ntfy server.
+  long and random, or use your own ntfy server. **Send test** tells you whether the server
+  accepted a test alert, and why not if it failed. Use an `https://` address: macOS allows
+  `http://` only for servers on your local network (a private IP address, a `.local` name
+  or a single-word name).
 
 ### Auto-arm when I lock my screen
 
@@ -190,6 +193,8 @@ makes grabbing your laptop loud and embarrassing.
 
 ## Troubleshooting
 
+- **The menu says "Phone alerts (ntfy): fix address…".** The saved address can't work, so
+  phone alerts are off. Click it and enter the full topic URL.
 - **macOS asks for Location, notification or camera permission again after an update.**
   The app is signed ad hoc rather than with an Apple Developer ID, so macOS can treat a new
   build as a new app. Allow it again.
@@ -216,8 +221,9 @@ menu if you had it on.
 
 ## Contributing
 
-Issues and pull requests are welcome. Build with `./scripts/build-app.sh`; CI builds every
-push and pull request, and tags named `v*` publish a release with `BRB.zip`.
+Issues and pull requests are welcome. Build with `./scripts/build-app.sh` and test with
+`swift test`; CI does both for every push and pull request, and tags named `v*` publish a
+release with `BRB.zip`.
 
 **Keep this README current:** every user-visible change (a new setting, a renamed menu
 item, a new permission) updates the README in the same pull request, and the screenshots
