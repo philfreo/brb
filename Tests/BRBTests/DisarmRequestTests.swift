@@ -80,6 +80,19 @@ final class DisarmRequestTests: XCTestCase {
         XCTAssertEqual(quitAnswers, [true])
     }
 
+    /// It's a real login, so it counts whichever dialog it was given in.
+    func testLoggingInToAnOldDialogDisarms() {
+        alarm.requestDisarm()
+        alarm.ownerReturned()
+        alarm.state = .armed
+        quit()
+        dialogs[0](true)
+        XCTAssertEqual(alarm.state, .disarmed)
+        XCTAssertEqual(quitAnswers, [true])
+        dialogs[1](false)
+        XCTAssertEqual(quitAnswers, [true])
+    }
+
     /// Answering "yes" ends the app, so everything must be cleaned up first.
     func testQuitIsAnsweredAfterDisarming() {
         var stateWhenAnswered: AlarmState?

@@ -6,8 +6,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
     private let alarm = AlarmController.shared
     private let settings = Settings.shared
-    /// Quits the app. Tests replace it.
+    /// Quits the app, and tells AppKit whether a waiting quit may go ahead.
+    /// Tests replace both.
     var terminate: () -> Void = { NSApp.terminate(nil) }
+    var replyToQuit: (Bool) -> Void = { NSApp.reply(toApplicationShouldTerminate: $0) }
     /// Quitting is waiting for Touch ID / password.
     private var quitPending = false
 
@@ -39,7 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         quitPending = true
         alarm.requestDisarm { [weak self] ok in
             self?.quitPending = false
-            NSApp.reply(toApplicationShouldTerminate: ok)
+            self?.replyToQuit(ok)
         }
         return .terminateLater
     }
