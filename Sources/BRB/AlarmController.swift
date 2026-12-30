@@ -13,7 +13,8 @@ enum AlarmState: Equatable {
 final class AlarmController {
     static let shared = AlarmController()
 
-    private(set) var state: AlarmState = .disarmed {
+    /// Set only by this class and the tests.
+    var state: AlarmState = .disarmed {
         didSet { onStateChange?(state) }
     }
     var onStateChange: ((AlarmState) -> Void)?
@@ -33,6 +34,12 @@ final class AlarmController {
     private var testTimer: Timer?
     /// The system Touch ID / password dialog is up.
     private var authInProgress = false
+    /// Counts system dialogs, to tell the newest from one left over after unlocking.
+    private var authCount = 0
+    /// Waiting to hear whether the alarm was disarmed (e.g. to finish quitting).
+    private var disarmCompletions: [(Bool) -> Void] = []
+    /// Shows the system Touch ID / password dialog. Tests replace it.
+    var authenticate = Authenticator.authenticate
     private var autoPromptWork: DispatchWorkItem?
     /// The Touch ID prompt embedded in the alarm screen, while it's listening.
     private var biometricContext: LAContext?
@@ -133,17 +140,23 @@ final class AlarmController {
 
     /// Asks for Touch ID / password with the system dialog, then disarms.
     /// Used by the "Use password…" button, the menu and quit-while-armed.
+    /// `completion` is always called, exactly once: quitting waits for it.
     func requestDisarm(completion: ((Bool) -> Void)? = nil) {
         guard state != .disarmed else { completion?(true); return }
-        // The dialog is already up; ignore duplicate taps.
+        if let completion { disarmCompletions.append(completion) }
+        // The dialog is already up; its result answers this request too.
         guard !authInProgress else { return }
         autoPromptWork?.cancel()
         stopBiometrics()
         authInProgress = true
+        authCount += 1
+        let id = authCount
         overlay.lowerForAuthentication()
         NSApp.activate(ignoringOtherApps: true)
-        Authenticator.authenticate(reason: "disarm the alarm") { [weak self] ok in
+        authenticate("disarm the alarm") { [weak self] ok in
             guard let self else { return }
+            // An old dialog was cancelled while a newer one is up: keep waiting.
+            guard ok || id == self.authCount else { return }
             self.authInProgress = false
             if ok {
                 self.disarmNow()
@@ -152,9 +165,15 @@ final class AlarmController {
                 // Cancelled or failed: go back to listening for Touch ID, or ask
                 // again shortly without it. The siren keeps going.
                 self.scheduleAutoPrompt(after: Self.biometricsUsable ? 0.3 : 3)
+                self.finishDisarmRequests(false)
             }
-            completion?(ok)
         }
+    }
+
+    private func finishDisarmRequests(_ ok: Bool) {
+        let completions = disarmCompletions
+        disarmCompletions = []
+        completions.forEach { $0(ok) }
     }
 
     /// After `delay`, if the alarm is still sounding and nothing is prompting,
@@ -249,6 +268,8 @@ final class AlarmController {
             self.unlockObserver = nil
         }
         state = .disarmed
+        // Last, because this can end the app.
+        finishDisarmRequests(true)
     }
 
     /// Plays the siren briefly at the current volume, without arming.
@@ -269,7 +290,7 @@ final class AlarmController {
 
     /// The owner unlocked the Mac or switched back to this user account, which
     /// already proves it's them: disarm without asking again.
-    private func ownerReturned() {
+    func ownerReturned() {
         guard settings.disarmOnUnlock, state != .disarmed else { return }
         NSLog("BRB: disarmed because the Mac was unlocked")
         if authInProgress {
