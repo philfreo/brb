@@ -139,7 +139,8 @@ pack up. Unlocking does that for you.
   speakers, so unplugging headphones or a Bluetooth speaker doesn't help.
 - **Take a photo with the camera** (off by default): takes one photo when the alarm goes
   off and saves it to **iCloud Drive > BRB**, so it syncs off the Mac. If iCloud
-  Drive is off, it goes to `~/Pictures/BRB`. **Open photos folder** opens it.
+  Drive is off, it goes to `~/Pictures/BRB`. **Open photos folder** opens it. If this
+  is on but BRB may not use the camera, the menu shows **Photos need camera access…**.
 - **Phone alerts (ntfy)…**: install the free [ntfy](https://ntfy.sh) app on your phone,
   subscribe to a long, hard-to-guess topic, and paste its URL (like
   `https://ntfy.sh/some-long-random-name`). You get an urgent push when the alarm goes off,
@@ -173,7 +174,7 @@ arm when you lock (say the charger isn't plugged in), a notification tells you w
 | Admin password (once) | To keep the Mac awake with the lid closed (see above) | When you pick a lid option that needs it, or arm |
 | Location | macOS only shows apps the Wi-Fi network name if they have Location permission. BRB never reads or stores your location. | When you first use Wi-Fi auto-arm |
 | Notifications | Auto-arm reminders and "didn't arm" messages | When you first use Wi-Fi auto-arm |
-| Camera | The optional photo | When you turn on the photo |
+| Camera | The optional photo | When you turn on the photo, and after an update if it's on |
 
 ## Privacy
 
@@ -216,8 +217,9 @@ menu if you had it on.
 
 ## Contributing
 
-Issues and pull requests are welcome. Build with `./scripts/build-app.sh`; CI builds every
-push and pull request, and tags named `v*` publish a release with `BRB.zip`.
+Issues and pull requests are welcome. Build with `./scripts/build-app.sh` and test with
+`swift test`; CI does both for every push and pull request, and tags named `v*` publish a
+release with `BRB.zip`.
 
 **Keep this README current:** every user-visible change (a new setting, a renamed menu
 item, a new permission) updates the README in the same pull request, and the screenshots

@@ -27,6 +27,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         if ProcessInfo.processInfo.environment["BRB_PREVIEW_OVERLAY"] == "1" {
             alarm.showPreview()
+        } else {
+            askForCameraAgain()
         }
     }
 
@@ -117,6 +119,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(header("When it sounds"))
         menu.addItem(toggle("Max volume, even if muted", settings.maxVolume, #selector(toggleMaxVolume), enabled: !locked))
         menu.addItem(toggle("Play through built-in speakers", settings.useBuiltInSpeakers, #selector(toggleSpeakers), enabled: !locked && settings.maxVolume))
+        if photosNeedAccess {
+            menu.addItem(item("Photos need camera access…", #selector(allowCamera), enabled: !locked))
+        }
         menu.addItem(toggle("Take a photo with the camera", settings.capturePhoto, #selector(togglePhoto), enabled: !locked))
         let phoneTitle = PhoneAlert.isConfigured ? "Phone alerts (ntfy): on…" : "Phone alerts (ntfy)…"
         menu.addItem(item(phoneTitle, #selector(configurePhone), enabled: !locked))
@@ -272,17 +277,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func toggleMaxVolume() { settings.maxVolume.toggle() }
     @objc private func toggleSpeakers() { settings.useBuiltInSpeakers.toggle() }
 
+    /// The camera permission. Tests replace both.
+    var cameraAllowed: () -> Bool = { PhotoCapture.isAuthorized }
+    var requestCamera = PhotoCapture.requestAccess
+
+    /// Photos are on, but macOS won't let BRB use the camera.
+    private var photosNeedAccess: Bool {
+        ScreenshotRenderer.fake == nil && settings.capturePhoto && !cameraAllowed()
+    }
+
+    /// Call at launch: macOS drops the permission when an update changes the
+    /// app. If the owner said no, this shows nothing and the menu says so.
+    func askForCameraAgain() {
+        if photosNeedAccess { requestCamera { _ in } }
+    }
+
+    /// The option is already on, so this only asks. It may have been turned
+    /// off by the time the owner answers.
+    @objc private func allowCamera() {
+        requestCamera { [weak self] ok in
+            if !ok { self?.showCameraOff() }
+        }
+    }
+
+    private func showCameraOff() {
+        showAlert("Camera access is off",
+                  "Allow BRB in System Settings > Privacy & Security > Camera to take photos.")
+    }
+
     @objc private func togglePhoto() {
         if settings.capturePhoto {
             settings.capturePhoto = false
             return
         }
-        PhotoCapture.requestAccess { [weak self] ok in
+        requestCamera { [weak self] ok in
             if ok {
                 self?.settings.capturePhoto = true
             } else {
-                self?.showAlert("Camera access is off",
-                                "Allow BRB in System Settings > Privacy & Security > Camera to take photos.")
+                self?.showCameraOff()
             }
         }
     }

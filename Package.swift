@@ -19,6 +19,7 @@ let package = Package(
                 .linkedFramework("UserNotifications"),
                 .linkedFramework("ServiceManagement"),
             ]
-        )
+        ),
+        .testTarget(name: "BRBTests", dependencies: ["BRB"], path: "Tests/BRBTests"),
     ]
 )
