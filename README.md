@@ -216,8 +216,9 @@ menu if you had it on.
 
 ## Contributing
 
-Issues and pull requests are welcome. Build with `./scripts/build-app.sh`; CI builds every
-push and pull request, and tags named `v*` publish a release with `BRB.zip`.
+Issues and pull requests are welcome. Build with `./scripts/build-app.sh` and test with
+`swift test`; CI does both for every push and pull request, and tags named `v*` publish a
+release with `BRB.zip`.
 
 **Keep this README current:** every user-visible change (a new setting, a renamed menu
 item, a new permission) updates the README in the same pull request, and the screenshots

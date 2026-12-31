@@ -6,6 +6,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
     private let alarm = AlarmController.shared
     private let settings = Settings.shared
+    /// Quits the app, and tells AppKit whether a waiting quit may go ahead.
+    /// Tests replace both.
+    var terminate: () -> Void = { NSApp.terminate(nil) }
+    var replyToQuit: (Bool) -> Void = { NSApp.reply(toApplicationShouldTerminate: $0) }
+    /// Quitting is waiting for Touch ID / password.
+    private var quitPending = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         Migration.runIfNeeded()
@@ -32,8 +38,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard alarm.state != .disarmed else { return .terminateNow }
-        alarm.requestDisarm { ok in
-            NSApp.reply(toApplicationShouldTerminate: ok)
+        quitPending = true
+        alarm.requestDisarm { [weak self] ok in
+            self?.quitPending = false
+            self?.replyToQuit(ok)
         }
         return .terminateLater
     }
@@ -338,7 +346,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let url = URL(string: "https://github.com/philfreo/brb") { NSWorkspace.shared.open(url) }
     }
 
-    @objc private func quit() { NSApp.terminate(nil) }
+    @objc func quit() {
+        // Asked again while it waits for the password, AppKit would quit at
+        // once without it.
+        guard !quitPending else { return }
+        terminate()
+    }
 
     private func showAlert(_ title: String, _ message: String) {
         let alert = NSAlert()
