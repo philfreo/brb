@@ -15,6 +15,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Test
+        run: swift test
+
       - name: Build BRB.app (universal)
         run: ./scripts/build-app.sh
 

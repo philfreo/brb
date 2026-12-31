@@ -15,7 +15,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let menu = NSMenu()
         menu.delegate = self
         statusItem.menu = menu
-        alarm.onStateChange = { [weak self] _ in self?.updateIcon() }
+        alarm.onStateChange = { [weak self] state in
+            self?.updateIcon()
+            OwnerNotices.shared.isDisarmed = state == .disarmed
+        }
         updateIcon()
         AutoArm.shared.start()
         if let folder = ProcessInfo.processInfo.environment["BRB_RENDER_SCREENSHOTS"] {
@@ -118,7 +121,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(toggle("Max volume, even if muted", settings.maxVolume, #selector(toggleMaxVolume), enabled: !locked))
         menu.addItem(toggle("Play through built-in speakers", settings.useBuiltInSpeakers, #selector(toggleSpeakers), enabled: !locked && settings.maxVolume))
         menu.addItem(toggle("Take a photo with the camera", settings.capturePhoto, #selector(togglePhoto), enabled: !locked))
-        let phoneTitle = PhoneAlert.isConfigured ? "Phone alerts (ntfy): on…" : "Phone alerts (ntfy)…"
+        let phoneTitle = settings.phoneAlertURL.isEmpty ? "Phone alerts (ntfy)…"
+            : PhoneAlert.isConfigured ? "Phone alerts (ntfy): on…" : "Phone alerts (ntfy): fix address…"
         menu.addItem(item(phoneTitle, #selector(configurePhone), enabled: !locked))
         menu.addItem(.separator())
 
@@ -287,16 +291,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    @objc private func configurePhone() {
+    @objc private func configurePhone() { editPhoneAddress(settings.phoneAlertURL) }
+
+    private func editPhoneAddress(_ address: String) {
         let alert = NSAlert()
         alert.messageText = "Phone alerts with ntfy"
         alert.informativeText = """
         Install the free ntfy app on your phone, subscribe to a long, hard-to-guess topic, \
         and paste its URL here (for example https://ntfy.sh/your-secret-topic). \
-        Leave empty to turn phone alerts off.
+        Use Send test to check that it works. Leave empty to turn phone alerts off.
         """
         let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 320, height: 24))
-        field.stringValue = settings.phoneAlertURL
+        field.stringValue = address
         field.placeholderString = "https://ntfy.sh/your-secret-topic"
         alert.accessoryView = field
         alert.addButton(withTitle: "Save")
@@ -304,14 +310,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         alert.addButton(withTitle: "Cancel")
         NSApp.activate(ignoringOtherApps: true)
         alert.window.initialFirstResponder = field
-        switch alert.runModal() {
-        case .alertFirstButtonReturn:
-            settings.phoneAlertURL = field.stringValue
-        case .alertSecondButtonReturn:
-            settings.phoneAlertURL = field.stringValue
-            PhoneAlert.send(title: "BRB test", message: "Phone alerts from your Mac are working.")
-        default:
-            break
+        let choice = alert.runModal()
+        let sendTest = choice == .alertSecondButtonReturn
+        guard sendTest || choice == .alertFirstButtonReturn else { return }
+        if let failure = PhoneAlert.save(field.stringValue, allowEmpty: !sendTest) {
+            showAlert("Check the topic address", failure.message)
+            editPhoneAddress(field.stringValue)
+        } else if sendTest {
+            sendPhoneTest()
+        } else if let warning = PhoneAlert.warning {
+            OwnerNotices.shared.post(title: "Phone alerts may not work", message: warning)
+        }
+    }
+
+    private func sendPhoneTest() {
+        PhoneAlert.send(title: "BRB test", message: "Phone alerts from your Mac are working.", timeout: 15) { failure in
+            OwnerNotices.shared.post(
+                title: failure == nil ? "Test alert sent" : "Test alert failed",
+                message: failure?.message
+                    ?? "If it doesn't appear on your phone, check that the ntfy app is subscribed to the same topic."
+            )
         }
     }
 
